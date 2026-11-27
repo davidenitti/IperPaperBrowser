@@ -26,6 +26,30 @@ const IperPaperPDF=(()=>{
    return groups.map(g=>({...g,text:g.parts.map(p=>p.text).join(" ")}));
   }).sort((a,b)=>a.y-b.y||a.x-b.x);
  }
+ function trimArtwork(canvas){
+  const w=canvas.width,h=canvas.height;
+  try{
+   const ctx=canvas.getContext("2d"),data=ctx.getImageData(0,0,w,h).data;
+   const counts=new Uint32Array(h);let left=w,right=-1;
+   function ink(i){return data[i+3]>35&&Math.min(data[i],data[i+1],data[i+2])<225;}
+   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(ink((y*w+x)*4))counts[y]++;
+   const active=y=>counts[y]>=Math.max(2,Math.floor(w*.002));
+   let top=0,bottom=h-1;
+   while(top<h&&!active(top))top++;
+   while(bottom>top&&!active(bottom))bottom--;
+   if(bottom-top<8)return canvas;
+   // A thin page header rule followed by whitespace is not figure artwork.
+   let end=top;while(end<bottom&&active(end+1))end++;
+   let next=end+1;while(next<bottom&&!active(next))next++;
+   if(end-top<=Math.max(3,Math.floor(h*.012))&&counts[top]>w*.40&&next-end>h*.035&&bottom-next>h*.25)top=next;
+   for(let y=top;y<=bottom;y++)for(let x=0;x<w;x++)if(ink((y*w+x)*4)){left=Math.min(left,x);right=Math.max(right,x);}
+   if(right-left<8)return canvas;
+   const pad=6,x=Math.max(0,left-pad),y=Math.max(0,top-pad),r=Math.min(w,right+pad+1),b=Math.min(h,bottom+pad+1);
+   const out=document.createElement("canvas");out.width=r-x;out.height=b-y;
+   out.getContext("2d").drawImage(canvas,x,y,r-x,b-y,0,0,r-x,b-y);
+   return out;
+  }catch{return canvas;}
+ }
  function figure(key){
   if(!/^figure:[a-z]?\d+(?:\.\d+)*[a-z]?$/i.test(key))return null;
   const n=key.split(":")[1].replace(/\./g,"\\.");
@@ -54,8 +78,9 @@ const IperPaperPDF=(()=>{
   try{out.getContext("2d").drawImage(canvas,sx,sy,sw,sh,0,0,out.width,out.height);}catch{return null;}
   const wrap=document.createElement("div");wrap.className="ip-pdf-fallback";
   const label=document.createElement("p");label.textContent="Original PDF · approximate crop · page "+(page.dataset.pageNumber||"?");
-  out.setAttribute("role","img");out.setAttribute("aria-label","PDF region above figure "+key.split(":")[1]);
-  wrap.append(out,label);return wrap;
+  const trimmed=trimArtwork(out);
+  trimmed.setAttribute("role","img");trimmed.setAttribute("aria-label","PDF region above figure "+key.split(":")[1]);
+  wrap.append(trimmed,label);return wrap;
  }
  return {figure};
 })();

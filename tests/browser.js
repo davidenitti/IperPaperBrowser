@@ -25,3 +25,8 @@ if(svgFragment.querySelector("script,foreignObject,iframe,[onload],use[href]"))t
 if(!svgFragment.querySelector("rect").getAttribute("fill").startsWith("url(#ip-svg-"))throw Error("SVG local ID not rewritten");
 document.getElementById("preview").append(svgFragment);
 document.getElementById("result").textContent="Five reference and safety checks passed.";
+
+const nested='<figure class="ltx_figure" id="F2"><figure class="ltx_figure"><figcaption>(a) Repeated subfigure label</figcaption></figure><figcaption><span class="ltx_tag_figure">Figure 2:</span> The main caption.</figcaption></figure>';
+const nestedIndex=IperPaperPaper.parse(nested,base);
+if(IperPaperPaper.mainCaption(nestedIndex.resolve("figure:2"),"figure:2")!=="Figure 2: The main caption.")throw Error("Incorrect main caption");
+document.getElementById("result").textContent="Six reference and safety checks passed.";

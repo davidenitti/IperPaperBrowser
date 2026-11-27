@@ -99,5 +99,12 @@ const IperPaperPaper=(()=>{
   clone(source,fragment);if(budget<0)fragment.append(document.createTextNode(" … Preview truncated."));
   return fragment;
  }
- return {parse,preview};
+ // Prefer the main caption, not the separate captions of subfigures.
+ function mainCaption(source,key){
+  if(!source)return "";
+  const matches=[...source.querySelectorAll("figcaption,.ltx_caption")].filter(el=>el.closest(".ltx_figure")===source);
+  const exact=matches.find(el=>C.typed(el.textContent)===key);
+  return C.norm(exact?.textContent||matches[0]?.textContent||"");
+ }
+ return {parse,preview,mainCaption};
 })();
