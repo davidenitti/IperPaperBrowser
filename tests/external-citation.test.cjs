@@ -1,0 +1,12 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+global.IperPaperCore=require("../src/core.js");
+const X=require("../src/external-citation.js");
+const current="https://www.alphaxiv.org/pdf/2611.22962";
+const url="https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1";
+test("bare citation number recovered",()=>assert.equal(X.number("4",[],[]),"4"));
+test("conflicting numbers rejected",()=>assert.equal(X.number("4",["20"],[]),null));
+test("generic reference card URL",()=>assert.equal(X.explicit("Reference\n[4] Cartesia Research. https://\nwww.cartesia.ai/blog/from-tokens-to-bytes-part-1.", "4",current),url));
+test("different reference number rejected",()=>assert.equal(X.explicit("[4] "+url,"20",current),null));
+test("multiple external URLs rejected",()=>assert.equal(X.explicit("[4] "+url+" https://example.com/other","4",current),null));
+test("internal paper not treated as external URL",()=>assert.equal(X.explicit("[4] "+current,"4",current),null));

@@ -103,3 +103,15 @@ document.getElementById("result").textContent+=" Citation and image source check
 const externalCitation='<div class="ltx_bibitem" id="bib.cartesia"><span class="ltx_tag_bibitem">[4]</span> Cartesia Research. https://<wbr>www.cartesia.ai/blog/from-tokens-to-bytes-part-1.</div><a href="#bib.cartesia">4</a>';
 const externalParsed=IperPaperPaper.parse(externalCitation,"https://arxiv.org/html/2611.22962/");
 if(externalParsed.citation(["num:4"])!=="https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1")throw Error("External bibliography URL not resolved");
+
+// Generic non-paper reference card: no role, no paper thumbnail, no anchor.
+const externalTest=document.createElement("div");
+externalTest.style.cssText="position:fixed;left:20px;top:20px;width:300px;height:120px;background:white";
+externalTest.innerHTML='<div>Reference</div><svg width="20" height="20"></svg><div>[4] Cartesia Research. From tokens to bytes: Scaling hierarchical networks. Cartesia Blog, 2026. https://<wbr>www.cartesia.ai/blog/from-tokens-to-bytes-part-1.</div><button>Jump to page 13</button><button>Open link</button>';
+const testLink=document.createElement("span");testLink.textContent="4";testLink.style.cssText="position:fixed;left:25px;top:5px";
+document.body.append(externalTest,testLink);
+const currentReader="https://www.alphaxiv.org/pdf/2611.22962";
+const expectedExternal="https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1";
+if(IperPaperExternalCitation.find(document,testLink,"4",currentReader)!==expectedExternal)throw Error("Generic Reference card not resolved");
+if(IperPaperExternalCitation.find(document,testLink,"20",currentReader)!==null)throw Error("Wrong citation number matched");
+externalTest.remove();testLink.remove();

@@ -346,9 +346,12 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   const link=canonical(e.target)|| (e.target.closest?.(PAGE)?linkAt(e.clientX,e.clientY):null);
   if(!link)return null;
   const href=internal(link),{text,context}=textFor(link),labels=metadata(link);
+  const keys=C.citationKeys(text,href||"",context,labels);
+  if(href!==null&&C.resolveLink(text,href,context,labels,true))return null;
+  const number=IperPaperExternalCitation.number(text,labels,keys);
+  const external=IperPaperExternalCitation.find(document,link,number,location.href);
+  if(external)return {link,id:versionedId(),keys,destination:external,title:null,action:null,external:true,route:location.href,x:e.clientX,y:e.clientY,time:performance.now()};
   if(href===null)return null;
-  if(C.resolveLink(text,href,context,labels,true))return null;
-  const keys=C.citationKeys(text,href,context,labels);
   const card=nativeCitationCard(link);
   // A rich citation card disambiguates a clipped number / year label.
   if(!keys.length&&!card)return null;
@@ -385,8 +388,14 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   const snapshot=pressedCitation;pressedCitation=null;
   const link=canonical(e.target)||(e.target.closest?.(PAGE)?linkAt(e.clientX,e.clientY):null);
   let intent=citationIntent(e);
-  if(snapshot&&link===snapshot.link&&snapshot.route===location.href&&performance.now()-snapshot.time<1500&&Math.hypot(e.clientX-snapshot.x,e.clientY-snapshot.y)<12){
-   if(!intent||!intent.destination)intent=snapshot.destination||snapshot.title||snapshot.action?snapshot:intent;
+  if(snapshot&&snapshot.route===location.href&&performance.now()-snapshot.time<1500&&Math.hypot(e.clientX-snapshot.x,e.clientY-snapshot.y)<12){
+   const sameLink=link===snapshot.link;
+   // The viewer may replace the annotation between pointerdown and click.
+   // Only recover a verified external reference on the same PDF page.
+   const replacedExternal=snapshot.external&&!link&&e.target.closest?.(PAGE)===snapshot.link.closest(PAGE)&&!!e.target.closest?.(PAGE);
+   if(sameLink||replacedExternal){
+    if(!intent||!intent.destination)intent=snapshot.destination||snapshot.title||snapshot.action?snapshot:intent;
+   }
   }
   if(!intent||!intent.id||!intent.destination&&!intent.title)return;
   e.preventDefault();e.stopImmediatePropagation();
