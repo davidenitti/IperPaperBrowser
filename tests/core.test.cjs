@@ -230,3 +230,8 @@ test("reject conflicting asset revision",()=>assert.equal(C.safeAsset("/html/261
 test("arXiv citation PDF route",()=>assert.equal(C.paperLink("https://arxiv.org/abs/2508.10104"),"https://www.alphaxiv.org/pdf/2508.10104"));
 test("citation key from bracket context",()=>assert.deepEqual(C.citationKeys("25","#page=20","image pairs [25]"),["num:25"]));
 test("figure never intercepted as citation",()=>assert.deepEqual(C.citationKeys("10","#figure.10","Fig. 10"),[]));
+
+test("arXiv DOI links directly to PDF",()=>assert.equal(C.paperLink("https://doi.org/10.48550/arXiv.2507.07955"),"https://www.alphaxiv.org/pdf/2507.07955"));
+test("exact native card title lookup",()=>assert.equal(C.chooseTitleMatch("Dynamic Chunking for End-to-End Hierarchical Sequence Modeling",[{title:"Dynamic Chunking for End-to-End Hierarchical Sequence Modeling",id:"https://arxiv.org/abs/2507.07955v2"}]),"https://www.alphaxiv.org/pdf/2507.07955"));
+test("title lookup rejects near match",()=>assert.equal(C.chooseTitleMatch("Dynamic Chunking for End-to-End Hierarchical Sequence Modeling",[{title:"Dynamic Chunking for Diffusion Language Models",id:"https://arxiv.org/abs/2605.15676"}]),null));
+test("title lookup rejects ambiguous exact matches",()=>assert.equal(C.chooseTitleMatch("A sufficiently long title",[{title:"A sufficiently long title",id:"https://arxiv.org/abs/2507.07955"},{title:"A sufficiently long title",id:"https://arxiv.org/abs/2605.15676"}]),null));

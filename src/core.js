@@ -118,6 +118,17 @@ const IperPaperCore=(function createCore(){
   }
   return [...new Set(keys)];
  }
+ function titleKey(raw){return norm(raw).normalize("NFKC").toLowerCase().replace(/[\p{P}\p{S}]+/gu," ").replace(/\s+/g," ").trim();}
+ function chooseTitleMatch(title,entries){
+  const wanted=titleKey(title);if(!wanted||wanted.length<12)return null;
+  const matches=new Map();
+  for(const entry of entries){
+   if(titleKey(entry.title)!==wanted)continue;
+   const dest=paperLink(entry.id);
+   const p=dest&&paperId(dest);if(p)matches.set(base(p),"https://www.alphaxiv.org/pdf/"+base(p));
+  }
+  return matches.size===1?[...matches.values()][0]:null;
+ }
  function paperLink(raw,source="https://www.alphaxiv.org/"){
   if(typeof raw!=="string"||!raw.trim())return null;
   try{
@@ -127,11 +138,19 @@ const IperPaperCore=(function createCore(){
     const candidate=m?.[1]?.replace(/\.pdf$/i,"");
     if(candidate&&id.test(candidate))return "https://www.alphaxiv.org/pdf/"+candidate;
    }
-   if(u.hostname==="doi.org"&&/^\/10\.\d{4,9}\/\S+$/i.test(u.pathname))return u.href;
+   if(u.hostname==="doi.org"){
+    const arxiv=u.pathname.match(/^\/10\.48550\/arxiv\.(.+)$/i);
+    if(arxiv&&id.test(arxiv[1]))return "https://www.alphaxiv.org/pdf/"+arxiv[1];
+    if(/^\/10\.\d{4,9}\/\S+$/i.test(u.pathname))return u.href;
+   }
+   if(u.hostname==="pdfs.assets.alphaxiv.org"){
+    const candidate=u.pathname.slice(1).replace(/\.pdf$/i,"");
+    if(id.test(candidate))return "https://www.alphaxiv.org/pdf/"+candidate;
+   }
    if(["openaccess.thecvf.com","proceedings.mlr.press","proceedings.neurips.cc","papers.nips.cc","aclanthology.org","openreview.net"].includes(u.hostname)&&u.pathname!=="/")return u.href;
    return null;
   }catch{return null;}
  }
- return {norm,id,base,versioned,key,typed,label,ref,resolveLink,paperId,assetVersion,safeAsset,citationKeys,citationLabel,paperLink};
+ return {norm,id,base,versioned,key,typed,label,ref,resolveLink,paperId,assetVersion,safeAsset,citationKeys,citationLabel,paperLink,titleKey,chooseTitleMatch};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperCore;

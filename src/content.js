@@ -273,49 +273,121 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  document.addEventListener("focusin",e=>{if(e.composedPath().includes(host))return;const link=canonical(e.target);if(link)activate(link);else delayClose();});
  document.addEventListener("focusout",delayClose);
  document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
- function nativeCitationDestination(link){
+ // A citation card may be rendered in a portal without a role or href.
+ // Locate it by its association with the annotation, or by the visible
+ // "Jump to page" control and proximity to the active annotation.
+ function nativeCitationCard(link){
   const r=link.getBoundingClientRect(),roots=new Set();
+  function near(el){
+   if(!el||el===host||el.contains(host)||el.closest(".page"))return false;
+   const box=el.getBoundingClientRect(),style=getComputedStyle(el);
+   return box.width>=80&&box.height>=50&&box.width<=Math.max(1000,innerWidth*.85)&&box.height<=Math.min(800,innerHeight*.95)&&
+    box.right>=r.left-80&&box.left<=r.right+80&&box.bottom>=r.top-140&&box.top<=r.bottom+140&&style.visibility!=="hidden"&&style.display!=="none";
+  }
   for(const el of [link,link.closest(".linkAnnotation,[data-annotation-id]")]){
    if(!el)continue;
    for(const name of ["aria-describedby","aria-controls"])for(const id of (el.getAttribute(name)||"").split(/\s+/)){
-    const root=id&&document.getElementById(id);if(root)roots.add(root);
+    const root=id&&document.getElementById(id);if(near(root))roots.add(root);
    }
   }
-  if(!roots.size)for(const root of document.querySelectorAll('[role="tooltip"],[data-radix-popper-content-wrapper]')){
-   if(root.contains(host)||root.closest(".page"))continue;
-   const box=root.getBoundingClientRect();
-   if(box.width<80||box.height<50||box.right<r.left-80||box.left>r.right+80||box.bottom<r.top-120||box.top>r.bottom+120||getComputedStyle(root).visibility==="hidden")continue;
-   roots.add(root);
+  for(const root of document.querySelectorAll('[role="tooltip"],[data-radix-popper-content-wrapper],[role="dialog"]')){
+   if(near(root)&&(/jump to page/i.test(root.textContent)||root.querySelector("img")&&root.querySelector("a[href],button")))roots.add(root);
   }
-  const destinations=new Set();
-  for(const root of roots)for(const a of root.querySelectorAll("a[href]")){
-   const url=C.paperLink(a.getAttribute("href"),location.href);
-   if(url&&C.paperId(url)&&C.base(C.paperId(url))!==C.base(C.paperId(location.href)))destinations.add(url);
+  // alphaXiv's rich card can use ordinary divs. Walk up only from the
+  // distinctive small jump control, not from arbitrary page text.
+  for(const el of document.querySelectorAll("button,a,span,div")){
+   if(el.childElementCount>3||el.closest(".page")||el.contains(host))continue;
+   const t=C.norm(el.textContent);
+   if(!/^jump to page\s+\d+$/i.test(t))continue;
+   let parent=el.parentElement;
+   for(let i=0;parent&&i<7;i++,parent=parent.parentElement){
+    if(near(parent)&&parent.querySelector("img")&&C.norm(parent.textContent).length>70){roots.add(parent);break;}
+   }
   }
-  return destinations.size===1?[...destinations][0]:null;
+  const candidates=[...roots].filter(el=>![...roots].some(other=>other!==el&&el.contains(other)));
+  return candidates.length===1?candidates[0]:null;
  }
+ function cardDetails(root){
+  if(!root)return {destination:null,title:null,action:null};
+  const destinations=new Set(),currentId=C.paperId(location.href);
+  for(const a of root.querySelectorAll("a[href]")){
+   const dest=C.paperLink(a.getAttribute("href"),location.href),id=dest&&C.paperId(dest);
+   if(id&&currentId&&C.base(id)!==C.base(currentId))destinations.add(dest);
+  }
+  // The card title is usually a heading or a bold, text-only block.
+  const titleCandidates=[];
+  for(const el of root.querySelectorAll('h1,h2,h3,h4,[role="heading"],[class*="font-bold"],[class*="font-semibold"],[class*="font-medium"]')){
+   const t=C.norm(el.textContent);
+   if(t.length<15||t.length>350||t.split(/\s+/).length<3||/^(jump to page|bookmark|open paper|read paper)\b/i.test(t)||el.querySelector("img,button"))continue;
+   const rank=el.matches("h1,h2,h3,h4,[role=heading]")?3:el.matches('[class*="font-bold"],[class*="font-semibold"]')?2:1;
+   titleCandidates.push({t,rank});
+  }
+  titleCandidates.sort((a,b)=>b.rank-a.rank);
+  const title=titleCandidates[0]?.t||null;
+  // Some native cards expose their working arrow as a button rather than href.
+  const actions=[...root.querySelectorAll("button,a,[role=button]")].filter(el=>{
+   const label=C.norm([el.getAttribute("aria-label"),el.getAttribute("title"),el.textContent].filter(Boolean).join(" "));
+   if(/bookmark|jump to page|share/i.test(label))return false;
+   return /^(?:open|read|view|go to)(?: the)? (?:paper|pdf|article)\b/i.test(label)||!!el.querySelector('svg.lucide-arrow-right,svg[data-lucide="arrow-right"],svg[data-icon="arrow-right"]');
+  });
+  return {destination:destinations.size===1?[...destinations][0]:null,title,action:actions.length===1?actions[0]:null};
+ }
+ function citationIntent(e){
+  if(!enabled||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.composedPath().includes(host))return null;
+  // Geometric fallback only when the actual event originates on the PDF page.
+  const link=canonical(e.target)|| (e.target.closest?.(PAGE)?linkAt(e.clientX,e.clientY):null);
+  if(!link)return null;
+  const href=internal(link),{text,context}=textFor(link),labels=metadata(link);
+  if(href===null)return null;
+  if(C.resolveLink(text,href,context,labels,true))return null;
+  const keys=C.citationKeys(text,href,context,labels);
+  const card=nativeCitationCard(link);
+  // A rich citation card disambiguates a clipped number / year label.
+  if(!keys.length&&!card)return null;
+  const id=versionedId(),index=id&&resolved.get(id),details=cardDetails(card);
+  const fromIndex=index?.citation(keys)||null;
+  if(fromIndex&&details.destination){
+   const a=C.paperId(fromIndex),b=C.paperId(details.destination);
+   if(fromIndex!==details.destination&&(!a||!b||C.base(a)!==C.base(b)))return null;
+  }
+  return {link,id,keys,destination:details.destination||fromIndex,title:details.title,action:details.action,route:location.href,x:e.clientX,y:e.clientY,time:performance.now()};
+ }
+ function searchTitle(title,id){
+  return new Promise(resolve=>chrome.runtime.sendMessage({type:"iperpaper:lookup-title",title,id},r=>{
+   if(chrome.runtime.lastError||!r?.xml){resolve(null);return;}
+   try{
+    const doc=new DOMParser().parseFromString(r.xml,"application/xml");
+    const entries=[...doc.getElementsByTagNameNS("*","entry")].map(el=>({title:el.getElementsByTagNameNS("*","title")[0]?.textContent,id:el.getElementsByTagNameNS("*","id")[0]?.textContent?.replace(/^http:/,"https:")}));
+    resolve(C.chooseTitleMatch(title,entries));
+   }catch{resolve(null);}
+  }));
+ }
+ let pressedCitation=null;
+ // Snapshot before the reader's pointerdown handler can dismiss its card.
+ window.addEventListener("pointerdown",e=>{pressedCitation=citationIntent(e);},{capture:true,passive:true});
  function onCitationClick(e){
   if(e.composedPath().includes(host))return;
   if(current)close();
-  if(!enabled||e.defaultPrevented||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
-  // Actual annotation target only: never hijack the native hover-card link.
-  const link=canonical(e.target);
-  if(!link)return;
-  const href=internal(link);
-  if(href===null)return;
-  const {text,context}=textFor(link),labels=metadata(link);
-  if(C.resolveLink(text,href,context,labels,true))return;
-  const keys=C.citationKeys(text,href,context,labels);
-  if(!keys.length)return;
-  const id=versionedId(),index=id&&resolved.get(id);
-  const fromIndex=index?.citation(keys)||null,fromCard=nativeCitationDestination(link);
-  if(fromIndex&&fromCard&&fromIndex!==fromCard)return;
-  const destination=fromCard||fromIndex;
-  if(!destination)return; // unresolved citations keep alphaXiv's own behavior
+  if(!enabled||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!e.isTrusted)return;
+  const snapshot=pressedCitation;pressedCitation=null;
+  const link=canonical(e.target)||(e.target.closest?.(PAGE)?linkAt(e.clientX,e.clientY):null);
+  let intent=citationIntent(e);
+  if(snapshot&&link===snapshot.link&&snapshot.route===location.href&&performance.now()-snapshot.time<1500&&Math.hypot(e.clientX-snapshot.x,e.clientY-snapshot.y)<12){
+   if(!intent||!intent.destination)intent=snapshot.destination||snapshot.title||snapshot.action?snapshot:intent;
+  }
+  if(!intent||!intent.destination&&!intent.title&&!intent.action)return;
   e.preventDefault();e.stopImmediatePropagation();
-  location.assign(destination);
+  if(intent.destination){location.assign(intent.destination);return;}
+  // Use exact-title arXiv lookup only on a user click; never guess a paper.
+  (async()=>{
+   const dest=intent.title&&intent.id?await searchTitle(intent.title,intent.id):null;
+   if(location.href!==intent.route)return;
+   if(dest){location.assign(dest);return;}
+   // If the card has a known working paper control, preserve its behavior.
+   if(intent.action?.isConnected)intent.action.click();
+  })();
  }
- document.addEventListener("click",onCitationClick,{capture:true});
+ window.addEventListener("click",onCitationClick,{capture:true});
  document.addEventListener("scroll",e=>{if(!e.composedPath().includes(host)&&current)close();},{capture:true,passive:true});
  window.addEventListener("resize",close);window.addEventListener("popstate",close);
  prefetchPaper();

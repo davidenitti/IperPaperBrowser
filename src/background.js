@@ -50,14 +50,34 @@ async function loadImage(raw,id){
  })();
  imagePending.set(url,job);try{return await job;}finally{imagePending.delete(url);}
 }
+const titleCache=new Map();
+async function lookupTitle(title){
+ const key=IperPaperCore.titleKey(title);
+ if(titleCache.has(key))return titleCache.get(key);
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
+ try{
+  const url=new URL("https://export.arxiv.org/api/query");
+  url.searchParams.set("search_query",'ti:"'+title.replace(/["\\]/g," ")+'"');
+  url.searchParams.set("max_results","8");
+  const response=await fetch(url.href,{credentials:"omit",referrerPolicy:"no-referrer",signal:controller.signal});
+  if(!response.ok||new URL(response.url).origin!=="https://export.arxiv.org")throw Error("Title lookup unavailable.");
+  const xml=await response.text();if(xml.length>1000000)throw Error("Title lookup too large.");
+  if(titleCache.size>=32)titleCache.delete(titleCache.keys().next().value);
+  titleCache.set(key,xml);return xml;
+ }finally{clearTimeout(timeout);}
+}
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
- if(!["iperpaper:get-html","iperpaper:get-image"].includes(message?.type))return false;
+ if(!["iperpaper:get-html","iperpaper:get-image","iperpaper:lookup-title"].includes(message?.type))return false;
  let url;try{url=new URL(sender.url);}catch{reply({error:"Invalid sender."});return false;}
  const current=url.pathname.replace(/^\/pdf\//,"").replace(/\/$/,"");
  if(url.protocol!=="https:"||!["www.alphaxiv.org","alphaxiv.org"].includes(url.hostname)||
     !url.pathname.startsWith("/pdf/")||!ID.test(current)||typeof message.id!=="string"||!ID.test(message.id)||
     current.replace(/v\d+$/,"")!==message.id.replace(/v\d+$/,"")||(/v\d+$/.test(current)&&current!==message.id)){
   reply({error:"Invalid paper request."});return false;
+ }
+ if(message.type==="iperpaper:lookup-title"){
+  if(typeof message.title!=="string"||message.title.length<12||message.title.length>350){reply({error:"Invalid title."});return false;}
+  lookupTitle(message.title).then(xml=>reply({xml}),e=>reply({error:e.message||"Title lookup unavailable."}));return true;
  }
  if(message.type==="iperpaper:get-image"){
   if(typeof message.url!=="string"){reply({error:"Invalid image request."});return false;}
