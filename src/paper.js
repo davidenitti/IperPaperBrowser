@@ -1,9 +1,9 @@
 "use strict";
 const IperPaperPaper=(()=>{
  const C=IperPaperCore;
- const selectors={figure:".ltx_figure",table:".ltx_table",equation:".ltx_equation,.ltx_equationgroup",citation:".ltx_bibitem"};
+ const selectors={figure:".ltx_figure",table:".ltx_table",equation:".ltx_equation,.ltx_equationgroup"};
  const all=Object.values(selectors).join(",");
- const tags={figure:".ltx_tag_figure",table:".ltx_tag_table",equation:".ltx_tag_equation",citation:".ltx_tag_bibitem,.ltx_bibtag"};
+ const tags={figure:".ltx_tag_figure",table:".ltx_tag_table",equation:".ltx_tag_equation"};
  function parse(html,url){
   // Template contents are inert; no remote script, image or stylesheet executes here.
   const template=document.createElement("template");template.innerHTML=html;

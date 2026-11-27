@@ -19,22 +19,23 @@ const IperPaperCore=(function createCore(){
   try{dest=decodeURIComponent(href);}catch{}
   const h=dest.replace(/^.*#/,"").match(/^(figure|fig|table|tab|equation|eq|cite|citation|bib)[.:-](.+)$/i);
   const kind=h?(/^(cite|citation|bib)$/i.test(h[1])?"citation":kinds[h[1].toLowerCase()]):null;
+  // alphaXiv already provides citation hover cards. Never handle those links.
+  if(kind==="citation")return null;
+  if(/^\[\d+\]$/.test(t))return null;
   // Do not guess individual members of multi-reference links.
   if(/[,–—]\s*\d/.test(t))return null;
   const k=typed(t);if(k)return kind&&!k.startsWith(kind+":")?null:k;
   const n=label(t);
   if(n){
    if(kind)return key(kind,n);
-   if(/^\[\d+\]$/.test(t))return key("citation",n);
    if(/^\(\d+(?:\.\d+)*[a-z]?\)$/i.test(t))return key("equation",n);
    const esc=n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),c=norm(context);
    const match=c.match(new RegExp("\\b(Figure|Fig\\.?|Table|Tab\\.?|Equation|Eq\\.?)\\s*\\(?"+esc+"\\)?(?=$|[^\\w.])","i"));
    const bracket=new RegExp("\\[[^\\]]*\\b"+esc+"\\b[^\\]]*\\]").test(c);
    if(match&&!bracket)return key(kinds[match[1].toLowerCase().replace(".","")],n);
-   if(bracket&&!match&&/^\d+$/.test(n))return key("citation",n);
   }
   // Only infer a type from named PDF destinations, not arbitrary page coordinates.
-  if(!t&&h&&kind!=="citation"&&/^[A-Z]?\d+[a-z]?$/i.test(h[2]))return key(kind,h[2]);
+  if(!t&&h&&/^[A-Z]?\d+[a-z]?$/i.test(h[2]))return key(kind,h[2]);
   return null;
  }
  function paperId(url){

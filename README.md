@@ -1,12 +1,12 @@
 # IperPaperBrowser
 
-Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables, equations and numbered citations to see previews without leaving the paper.
+Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables and equations to see previews without leaving the paper. Citations are intentionally left to alphaXiv's existing hover cards; the extension does not create citation tooltips.
 
-## Status — 0.1.2 experimental
+## Status — 0.1.3 experimental
 
 One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory.
 
-**Initial user testing confirmed hover and caption retrieval in alphaXiv (DINOv3).** The artwork fallback still needs live validation. The adapter assumes accessible PDF.js annotation and text layers. Missing HTML, ambiguous references, unusual link destinations and changes to alphaXiv may prevent previews. Individual symbol explanations and PDF-only region detection are future work.
+**Initial user testing confirmed hover, caption retrieval and PDF artwork fallback in alphaXiv (DINOv3).** The compact layout and citation exclusion still need live validation. The adapter assumes accessible PDF.js annotation and text layers. Missing HTML, ambiguous references, unusual link destinations and changes to alphaXiv may prevent previews. Individual symbol explanations and PDF-only region detection are future work.
 
 ## Installation
 
@@ -41,9 +41,9 @@ Both browsers load the same files. The manifest declares a Chrome service worker
 
 Regression case: [DINOv3](https://www.alphaxiv.org/pdf/2508.10104), Figure 2. Some LaTeXML conversions expose captions without ordinary image links. The extension preserves allowlisted inline SVG and tries an approximate crop from a rendered PDF page containing the matching figure caption. If the destination page has not been rendered, click the original link first, then return and retry. The tooltip explicitly labels approximate crops and unavailable artwork. PDF figure previews now trim blank margins, display the artwork at a viewport-aware size, and omit repeated subfigure labels from the HTML. The main caption is limited to three lines by default; use **Full caption** to expand longer captions.
 
-Open [RT-DETR (2304.08069)](https://www.alphaxiv.org/pdf/2304.08069). Wait for the PDF to render, then hover an existing linked Figure 4, Equation (1), Table 1, or numbered bibliography citation. The extension attempts to match the visible link label to the corresponding target in arXiv's structured HTML. Click the original link as usual to navigate. Move onto the preview to scroll larger tables, and press Escape to dismiss.
+Open [RT-DETR (2304.08069)](https://www.alphaxiv.org/pdf/2304.08069). Wait for the PDF to render, then hover an existing linked Figure 4, Equation (1), or Table 1. The extension attempts to match the visible link label to the corresponding target in arXiv's structured HTML. Click the original link as usual to navigate. Move onto the preview to scroll larger tables, and press Escape to dismiss.
 
-This is a manual smoke-test procedure, not a claim that the live viewer has been validated.
+Also hover the author/year citation (Vo et al., 2024) in DINOv3: only alphaXiv's native card should appear. This is a manual smoke-test procedure, not a claim that the live viewer has been validated.
 
 If nothing appears, check the toolbar toggle, verify the extension is enabled on alphaXiv, and inspect the viewer in DevTools:
 
@@ -62,7 +62,7 @@ If a permission prompt appears, allow access to arxiv.org and alphaXiv. If no te
 - Detect existing internal PDF hyperlinks using standard PDF.js DOM conventions.
 - Infer the reference from visible link labels, named destination types, and overlapping selectable text coordinates.
 - Identify the PDF revision from a versioned reader URL or matching PDF resource URLs when available. If unknown, use current arXiv HTML and mark that uncertainty in the tooltip.
-- Request only that paper's HTML via the background script. Index LaTeXML reference anchors, captions, labels and bibliography items.
+- Request only that paper's HTML via the background script. Index LaTeXML reference anchors, captions and labels.
 - Reconstruct allowed text, table and MathML elements in an isolated tooltip rather than injecting remote HTML, styles or JavaScript. Figure images load from the same paper's arXiv asset path.
 - Preserve the original PDF rendering and native link navigation. No PDF recompilation or destination-region detection required.
 

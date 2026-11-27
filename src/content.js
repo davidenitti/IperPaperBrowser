@@ -98,7 +98,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  new ResizeObserver(position).observe(card);
  function show(link,key,id){
   const token=++serial,[kind,num]=key.split(":");
-  header.textContent=(kind==="citation"?"Citation ["+num+"]":kind[0].toUpperCase()+kind.slice(1)+" "+num)+" · IperPaper";
+  header.textContent=(kind[0].toUpperCase()+kind.slice(1)+" "+num)+" · IperPaper";
   body.dataset.kind=kind;body.textContent="Loading arXiv preview…";footer.replaceChildren();
   host.style.display="block";position();
   loadPaper(id).then(index=>{
@@ -140,7 +140,8 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   if(!link){delayClose();return;}
   const href=internal(link);if(href===null){delayClose();return;}
   const {text,context}=textFor(link),key=C.ref(text,href,context);
-  if(!key){delayClose();return;}
+  // Only augment references not already handled by alphaXiv.
+  if(!key||! /^(figure|table|equation):/.test(key)){if(current)close();return;}
   close();current=link;const id=versionedId();if(!id){close();return;}
   showTimer=setTimeout(()=>{if(current===link&&link.isConnected)show(link,key,id);},180);
  }

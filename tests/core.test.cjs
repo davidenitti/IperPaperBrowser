@@ -24,13 +24,13 @@ const cases=[
     "22",
     "#cite.somekey",
     "",
-    "citation:22"
+    null
   ],
   [
     "22",
     "#page=3",
     "[21, 22]",
-    "citation:22"
+    null
   ],
   [
     "4",
@@ -60,7 +60,7 @@ const cases=[
     "[12]",
     "",
     "",
-    "citation:12"
+    null
   ],
   [
     "",
@@ -75,6 +75,16 @@ const cases=[
     null
   ]
 ];
+cases.push(
+ ["2024","#cite.Vo2024","(Vo et al., 2024)",null],
+ ["Vo et al.","#cite.Vo2024","",null],
+ ["2024","#page=49","Vo et al., 2024",null],
+ ["[20]","#page=49","",null],
+ ["20","#bib.20","Figure 20",null],
+ ["Figure 2","#cite.example","",null],
+ ["(2)","#equation.2","", "equation:2"],
+ ["2","#figure.2","", "figure:2"]
+);
 for(const [t,h,c,e] of cases)test(JSON.stringify([t,h,c]),()=>assert.equal(C.ref(t,h,c),e));
 test("alphaXiv route",()=>assert.equal(C.paperId("https://www.alphaxiv.org/pdf/2304.08069"),"2304.08069"));
 test("reject unrelated domain",()=>assert.equal(C.paperId("https://example.com/pdf/2304.08069"),null));

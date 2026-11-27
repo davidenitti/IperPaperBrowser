@@ -5,7 +5,7 @@ const html='<article><figure class="ltx_figure" id="F4"><figcaption><span class=
 '<li class="ltx_bibitem" id="B22"><span class="ltx_tag_bibitem">[22]</span> Example citation</li>'+
 '<a href="#F4">Figure 4</a><a href="#T1">Table 1</a><a href="#E1">1</a><a href="#B22">22</a></article>';
 const base="https://arxiv.org/html/2304.08069v3/",idx=IperPaperPaper.parse(html,base);
-for(const [key,id] of [["figure:4","F4"],["table:1","T1"],["equation:1","E1"],["citation:22","B22"]]){
+for(const [key,id] of [["figure:4","F4"],["table:1","T1"],["equation:1","E1"]]){
  const node=idx.resolve(key);if(node?.id!==id)throw Error("Incorrect target: "+key);
  const f=IperPaperPaper.preview(node,base);
  if(f.querySelector("script,[onerror]"))throw Error("Unsafe node copied");
@@ -15,6 +15,7 @@ for(const [key,id] of [["figure:4","F4"],["table:1","T1"],["equation:1","E1"],["
  for(const img of f.querySelectorAll("img"))img.remove();
  document.getElementById("preview").append(f);
 }
+if(idx.resolve("citation:22")!==null)throw Error("Citation must be left to alphaXiv");
 if(idx.resolve("equation:99")!==null)throw Error("Unexpected match");
 document.getElementById("result").textContent="Four reference and safety checks passed.";
 
