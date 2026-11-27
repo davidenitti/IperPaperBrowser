@@ -2,9 +2,9 @@
 
 Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables and equations to see previews without leaving the paper. Citations are intentionally left to alphaXiv's existing hover cards; the extension does not create citation tooltips.
 
-## Status — 0.1.8 experimental
+## Status — 0.1.9 experimental
 
-One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory. Tooltips omit the arXiv HTML source link and revision-status footer for a cleaner reading experience. Preview artwork is decoded before the tooltip is revealed, avoiding intermediate loading cards and image-driven layout shifts. The first hover may take longer on a slow connection; failed image loads time out after eight seconds and can fall back to a rendered PDF crop.
+One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. Equation previews prefer locally bundled KaTeX 0.19.1 with its TeX fonts; if TeX metadata is missing, unsupported, or the fonts fail to load, the original MathML rendering is retained. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory. Tooltips omit the arXiv HTML source link and revision-status footer for a cleaner reading experience. Preview artwork is decoded before the tooltip is revealed, avoiding intermediate loading cards and image-driven layout shifts. The first hover may take longer on a slow connection; failed image loads time out after eight seconds and can fall back to a rendered PDF crop.
 
 **Initial user testing confirmed hover, caption retrieval and PDF artwork fallback in alphaXiv (DINOv3).** The compact layout and citation exclusion still need live validation. The adapter assumes accessible PDF.js annotation and text layers. Missing HTML, ambiguous references, unusual link destinations and changes to alphaXiv may prevent previews. Individual symbol explanations and PDF-only region detection are future work.
 
@@ -65,7 +65,7 @@ If a permission prompt appears, allow access to arxiv.org and alphaXiv. If no te
 - Infer the reference from visible link labels, named destination types, link title/accessibility metadata, and overlapping selectable text coordinates. Use annotation rectangle hit testing if the reader overlays the link. Conflicting labels and citations are ignored.
 - Identify the PDF revision from a versioned reader URL or matching PDF resource URLs when available. If unknown, use current arXiv HTML. Reference numbering may differ between paper revisions; previews are not guaranteed to match an unconfirmed revision.
 - Request only that paper's HTML via the background script. Index LaTeXML reference anchors, captions and labels.
-- Reconstruct allowed text, table and MathML elements in an isolated tooltip rather than injecting remote HTML, styles or JavaScript. Figure images load from the same paper's arXiv asset path.
+- Reconstruct allowed text, table and MathML elements in an isolated tooltip; render supported equation TeX metadata with KaTeX rather than injecting remote HTML, styles or JavaScript. Figure images load from the same paper's arXiv asset path.
 - Preserve the original PDF rendering and native link navigation. No PDF recompilation or destination-region detection required.
 
 ## Privacy and permissions
@@ -79,6 +79,9 @@ manifest.json        Shared Firefox / Chrome configuration
 src/core.js          Pure reference and version parsing helpers
 src/background.js    Validated arXiv HTML fetch and memory cache
 src/paper.js         LaTeXML indexing and safe DOM reconstruction
+src/katex-preview.js  TeX metadata extraction, bounded rendering and font loading
+src/katex-style.js    Generated local KaTeX stylesheet and font inventory
+vendor/katex/        Pinned KaTeX 0.19.1 distribution and license
 src/pdf-preview.js   Approximate figure crops from rendered PDF canvases
 src/content.js       alphaXiv PDF hover adapter and tooltip
 popup.*              Enable / disable UI
@@ -103,4 +106,4 @@ Open `tests/browser.html` in a browser to exercise reference indexing and safe r
 
 ## License
 
-MIT; see [LICENSE](LICENSE). Paper contents and figure images retain their respective authors' licenses. Not affiliated with alphaXiv or arXiv.
+MIT; see [LICENSE](LICENSE). KaTeX 0.19.1 is bundled under its MIT license; see [vendor/katex/LICENSE](vendor/katex/LICENSE). JS/CSS distribution bytes were verified against the upstream published SHA-384 integrity values; WOFF2 fonts are from the upstream v0.19.1 tag. Paper contents and figure images retain their respective authors' licenses. Not affiliated with alphaXiv or arXiv.

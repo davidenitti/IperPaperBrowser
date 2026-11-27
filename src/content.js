@@ -11,10 +11,12 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  }
  const LINK=".annotationLayer a,.linkAnnotation a,[data-annotation-id] a,.annotationLayer .linkAnnotation,[data-annotation-id][role=link]",PAGE=".page,[data-page-number]";
  const host=document.createElement("div");host.id="iperpaper-browser-preview";
- const shadow=host.attachShadow({mode:"closed"}),style=document.createElement("style");style.textContent=IP_STYLE+"\n.body svg,.body canvas{display:block;max-width:100%;height:auto;margin:4px auto}.ip-pdf-fallback p{font-size:10px;opacity:.65;margin:2px 0}.ip-figure-warning{font-size:12px;font-style:italic;opacity:.8}\n.card:has(.body[data-kind=figure]){padding:9px 12px;max-width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 24px)}\n.card:has(.body[data-kind=figure]) header{padding-bottom:5px;margin-bottom:5px}\n.body[data-kind=figure] img,.body[data-kind=figure] svg,.body[data-kind=figure] canvas{display:block;max-width:100%;max-height:min(34vh,260px);width:auto;height:auto;object-fit:contain;margin:3px auto}\n.body[data-kind=figure] .ip-main-caption{margin-top:5px}\n.body[data-kind=figure] .ip-caption-text{font-size:12px;line-height:1.35;margin:0;display:block;overflow:visible}\n";
+ const shadow=host.attachShadow({mode:"closed"}),style=document.createElement("style");style.textContent=IP_STYLE+"\n.body svg:not(.katex svg),.body canvas{display:block;max-width:100%;height:auto;margin:4px auto}.ip-pdf-fallback p{font-size:10px;opacity:.65;margin:2px 0}.ip-figure-warning{font-size:12px;font-style:italic;opacity:.8}\n.card:has(.body[data-kind=figure]){padding:9px 12px;max-width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 24px)}\n.card:has(.body[data-kind=figure]) header{padding-bottom:5px;margin-bottom:5px}\n.body[data-kind=figure] img,.body[data-kind=figure] svg:not(.katex svg),.body[data-kind=figure] canvas{display:block;max-width:100%;max-height:min(34vh,260px);width:auto;height:auto;object-fit:contain;margin:3px auto}\n.body[data-kind=figure] .ip-main-caption{margin-top:5px}\n.body[data-kind=figure] .ip-caption-text{font-size:12px;line-height:1.35;margin:0;display:block;overflow:visible}\n";
  const card=document.createElement("div");card.className="card";card.setAttribute("role","region");card.setAttribute("aria-label","IperPaper reference preview");
  const header=document.createElement("header"),body=document.createElement("div");
- body.className="body";card.append(header,body);shadow.append(style,card);document.documentElement.append(host);
+ body.className="body";card.append(header,body);const mathStyle=document.createElement("style");
+ mathStyle.textContent=IP_KATEX_CSS+"\n.body[data-kind=equation] table{font-size:14px}.body .katex-display{margin:.2em 0}.body .katex .katex-html{overflow-wrap:normal}.body .katex .katex-mathml math{margin:0}";
+ shadow.append(style,mathStyle,card);document.documentElement.append(host);
  let current=null,serial=0,showTimer,hideTimer,raf=0,mouse=null,route=location.href,enabled=true;
  const cache=new Map();
  chrome.storage.local.get({enabled:true},v=>{if(!chrome.runtime.lastError){enabled=v.enabled!==false;if(!enabled)close();}});
@@ -189,7 +191,9 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    if(!active())return;
    target=index.resolve(key);
    if(target){
-    fragment=P.preview(target,index.url,kind);
+    const useKaTeX=kind==="equation"&&await IperPaperMath.ready();
+    if(!active())return;
+    fragment=P.preview(target,index.url,kind,useKaTeX);
     const artwork=await P.prepareArtwork(fragment);
     if(!active())return;
     if(kind==="figure"&&(!artwork.complete||!fragment.querySelector("img,svg"))){

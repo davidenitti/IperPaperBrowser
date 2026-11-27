@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IperPaperBrowser",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Hover equations, figures and tables in alphaXiv; native citation previews remain unchanged.",
   "permissions": [
     "storage"
@@ -22,6 +22,9 @@
         "https://alphaxiv.org/*"
       ],
       "js": [
+        "vendor/katex/katex.min.js",
+        "src/katex-style.js",
+        "src/katex-preview.js",
         "src/core.js",
         "src/paper.js",
         "src/pdf-preview.js",
@@ -45,5 +48,16 @@
   "action": {
     "default_title": "IperPaperBrowser",
     "default_popup": "popup.html"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "vendor/katex/fonts/*.woff2"
+      ],
+      "matches": [
+        "https://www.alphaxiv.org/*",
+        "https://alphaxiv.org/*"
+      ]
+    }
+  ]
 }

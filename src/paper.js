@@ -87,7 +87,7 @@ const IperPaperPaper=(()=>{
   if(!out||!out.querySelector("path,rect,circle,ellipse,line,polyline,polygon,text,use"))return null;
   out.setAttribute("role","img");return out;
  }
- function preview(source,base,kind=""){
+ function preview(source,base,kind="",useKaTeX=false){
   const fragment=document.createDocumentFragment();let budget=12000;
   function clone(node,parent){
    if(--budget<0)return;
@@ -95,6 +95,7 @@ const IperPaperPaper=(()=>{
    if(node.nodeType!==1)return;
    if(kind==="equation"&&node.matches(".ltx_tag_equation,.ltx_eqn_eqno"))return;
    const tag=node.localName.toLowerCase(),math=node.namespaceURI===mathNS;
+   if(useKaTeX&&math&&tag==="math"&&typeof IperPaperMath!=="undefined"&&IperPaperMath.render(node,parent,node.getAttribute("display")==="block"))return;
    if(node.namespaceURI===svgNS&&tag==="svg"){const safe=safeSvg(node);if(safe)parent.append(safe);return;}
    if(forbidden.has(tag)||(math&&!mathTags.has(tag)))return;
    if(!math&&!htmlTags.has(tag)){for(const child of node.childNodes)clone(child,parent);return;}

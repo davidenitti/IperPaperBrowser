@@ -53,3 +53,13 @@ for(const [number,symbol] of [[2,"x"],[3,"y"]]){
  const preview=IperPaperPaper.preview(target,base,"equation");
  if(preview.querySelector("math")?.textContent!==symbol||preview.textContent.includes("("+number+")")||preview.querySelectorAll("math").length!==1)throw Error("Grouped equation preview "+number);
 }
+
+const texHtml='<div class="ltx_equation" id="K"><span class="ltx_tag_equation">(10)</span><math alttext="\\frac{1}{Z(x)}"><mfrac><mn>1</mn><mi>Z</mi></mfrac></math></div>';
+const texTarget=IperPaperPaper.parse(texHtml,base).resolve("equation:10");
+const texPreview=IperPaperPaper.preview(texTarget,base,"equation",true);
+if(!texPreview.querySelector(".katex-html"))throw Error("KaTeX not used for TeX metadata");
+const unknownTex='<div class="ltx_equation"><span class="ltx_tag_equation">(11)</span><math alttext="\\iperpaperUnknownMacro{x}"><mi>x</mi></math></div>';
+const fallbackTarget=IperPaperPaper.parse(unknownTex,base).resolve("equation:11");
+const nativeFallback=IperPaperPaper.preview(fallbackTarget,base,"equation",true);
+if(!nativeFallback.querySelector("math")||nativeFallback.querySelector(".katex-html"))throw Error("Unsupported TeX must retain MathML");
+document.getElementById("result").textContent+=" KaTeX and MathML fallback checks passed.";
