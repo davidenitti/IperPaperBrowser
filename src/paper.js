@@ -89,11 +89,28 @@ const IperPaperPaper=(()=>{
  }
  // Preserve only known, non-executable LaTeXML formatting in table previews.
  // Never copy raw class/style attributes or external stylesheet references.
+ // LaTeXML also uses div/span elements with table roles/classes.
+ function tableTag(node){
+  const tag=node.localName;
+  if(/^(table|thead|tbody|tfoot|tr|td|th|col|colgroup|caption)$/.test(tag))return tag;
+  if(!/^(div|span|section)$/.test(tag))return tag;
+  const classes=new Set((node.getAttribute("class")||"").split(/\s+/));
+  const role=node.getAttribute("role");
+  if(classes.has("ltx_td")||role==="cell"||role==="gridcell")return "td";
+  if(classes.has("ltx_th")||role==="columnheader"||role==="rowheader")return "th";
+  if(classes.has("ltx_tr")||role==="row")return "tr";
+  if(classes.has("ltx_thead"))return "thead";
+  if(classes.has("ltx_tfoot"))return "tfoot";
+  if(classes.has("ltx_tbody")||role==="rowgroup")return "tbody";
+  if(classes.has("ltx_tabular")||role==="table"||role==="grid")return "table";
+  return tag;
+ }
+ const tableDisplay={table:"table",thead:"table-header-group",tbody:"table-row-group",tfoot:"table-footer-group",tr:"table-row",td:"table-cell",th:"table-cell",col:"table-column",colgroup:"table-column-group",caption:"table-caption"};
  function tableFormatting(source,out){
   // LaTeXML uses <th> for row labels as well as actual emphasized headings.
   // Neutralize browser defaults before applying explicit author formatting.
   const rules={};
-  const tag=source.localName;
+  const tag=out.localName||tableTag(source);
   if(tag==="table")Object.assign(rules,{"font-family":'"Times New Roman", Times, serif',"font-size":"13px","line-height":"1.3","font-weight":"normal","border-collapse":"collapse","border":"0","margin":"7px auto 2px","width":"max-content","max-width":"none"});
   if(tag==="td"||tag==="th")Object.assign(rules,{"font-family":"inherit","font-size":"inherit","font-weight":"inherit","font-style":"inherit","border":"0","padding":"2px 6px","text-align":"center","vertical-align":"middle","white-space":"nowrap"});
   if(tag==="figcaption"||tag==="caption")Object.assign(rules,{"font-family":'"Times New Roman", Times, serif',"font-size":"13px","font-weight":"normal","line-height":"1.35","text-align":"left","white-space":"normal","margin":"3px 0 6px"});
@@ -149,6 +166,7 @@ const IperPaperPaper=(()=>{
    }
   }
   for(const [name,value] of Object.entries(rules))out.style.setProperty(name,value);
+  if(tableDisplay[tag])out.style.setProperty("display",tableDisplay[tag],"important");
  }
  function preview(source,base,kind="",useKaTeX=false){
   const fragment=document.createDocumentFragment();let budget=12000;
@@ -157,7 +175,8 @@ const IperPaperPaper=(()=>{
    if(node.nodeType===3){parent.append(document.createTextNode(node.textContent));return;}
    if(node.nodeType!==1)return;
    if(kind==="equation"&&node.matches(".ltx_tag_equation,.ltx_eqn_eqno"))return;
-   const tag=node.localName.toLowerCase(),math=node.namespaceURI===mathNS;
+   const math=node.namespaceURI===mathNS;
+   const tag=kind==="table"&&!math?tableTag(node):node.localName.toLowerCase();
    if(useKaTeX&&math&&tag==="math"&&typeof IperPaperMath!=="undefined"&&IperPaperMath.render(node,parent,node.getAttribute("display")==="block"))return;
    if(node.namespaceURI===svgNS&&tag==="svg"){const safe=safeSvg(node);if(safe)parent.append(safe);return;}
    if(forbidden.has(tag)||(math&&!mathTags.has(tag)))return;
@@ -172,7 +191,7 @@ const IperPaperPaper=(()=>{
     out.referrerPolicy="no-referrer";out.alt=node.getAttribute("alt")||"Paper figure";out.loading="eager";out.src=src;
     out.addEventListener("error",()=>out.replaceWith(document.createTextNode("[Image unavailable — open arXiv source]")),{once:true});
    }else if(tag==="td"||tag==="th"||tag==="col"||tag==="colgroup"){
-    for(const a of (tag==="col"||tag==="colgroup"?["span"]:["rowspan","colspan"])){const n=Number(node.getAttribute(a));if(Number.isInteger(n)&&n>0&&n<=100)out.setAttribute(a,String(n));}
+    for(const a of (tag==="col"||tag==="colgroup"?["span"]:["rowspan","colspan"])){const n=Number(node.getAttribute(a)||node.getAttribute("aria-"+a)||node.getAttribute("data-"+a));if(Number.isInteger(n)&&n>0&&n<=100)out.setAttribute(a,String(n));}
    }
    if(kind==="table"&&!math)tableFormatting(node,out);
    parent.append(out);for(const child of node.childNodes)clone(child,out);
@@ -181,6 +200,24 @@ const IperPaperPaper=(()=>{
    const table=document.createElement("table"),tbody=document.createElement("tbody");
    table.append(tbody);fragment.append(table);clone(source,tbody);
   }else clone(source,fragment);
+  if(kind==="table"){
+   for(const table of [...fragment.querySelectorAll("table")]){
+    // A semantic table may have a wrapper around its rows. Only lift rows
+    // owned by this table, preserving nested tables and row order.
+    for(const row of [...table.querySelectorAll("tr")]){
+     if(row.closest("table")!==table)continue;
+     const group=row.parentElement;
+     if(group===table||/^(thead|tbody|tfoot)$/.test(group?.localName||"")&&group.parentElement===table)continue;
+     let body=table.querySelector(":scope > tbody:last-child");
+     if(!body){body=document.createElement("tbody");body.style.setProperty("display","table-row-group","important");table.append(body);}
+     body.append(row);
+    }
+    for(const row of table.querySelectorAll("tr")){
+     if(row.closest("table")!==table)continue;
+     for(const cell of [...row.querySelectorAll("td,th")])if(cell.closest("tr")===row&&cell.parentElement!==row)row.append(cell);
+    }
+   }
+  }
   if(budget<0)fragment.append(document.createTextNode(" … Preview truncated."));
   return fragment;
  }

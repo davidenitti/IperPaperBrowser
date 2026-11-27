@@ -1,5 +1,5 @@
 "use strict";
-const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none;color-scheme:light dark}\n.card{box-sizing:border-box;width:max-content;max-width:min(660px,calc(100vw - 24px));min-width:0;max-height:min(65vh,560px);overflow:auto;background:light-dark(#fff,#202124);color:light-dark(#17202c,#e8eaed);border:1px solid light-dark(#cbd5e1,#51545a);border-radius:10px;box-shadow:0 10px 32px #0004;padding:12px 15px;font:14px/1.5 system-ui,sans-serif;overscroll-behavior:contain}\nheader{font-weight:650;font-size:13px;border-bottom:1px solid #8885;padding-bottom:7px;margin-bottom:8px}\n.body{max-width:100%;overflow:auto;overflow-wrap:anywhere}\n.body figure{margin:0}.body img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:6px auto}\n.body figcaption{font-size:12px;margin:6px 0}.body p{margin:6px 0}\n.body table{border-collapse:collapse;font-size:12px;margin:6px 0;width:max-content}\n.body:not([data-kind=table]) td,.body:not([data-kind=table]) th{padding:3px 6px;border:1px solid #8885;white-space:nowrap}\n.body[data-kind=equation] td,.body[data-kind=equation] th{border:0}\n.body math{font-size:1.15em;overflow:visible}.body math[display=block]{margin:8px 0}\na{color:light-dark(#1757b1,#9ac3ff);text-decoration:underline}";
+const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none;color-scheme:light dark;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box}\n.card{box-sizing:border-box;width:max-content;max-width:min(660px,calc(100vw - 24px));min-width:0;max-height:min(65vh,560px);overflow:auto;background:light-dark(#fff,#202124);color:light-dark(#17202c,#e8eaed);border:1px solid light-dark(#cbd5e1,#51545a);border-radius:10px;box-shadow:0 10px 32px #0004;padding:12px 15px;font:14px/1.5 system-ui,sans-serif;overscroll-behavior:contain}\nheader{font-weight:650;font-size:13px;border-bottom:1px solid #8885;padding-bottom:7px;margin-bottom:8px}\n.body{max-width:100%;overflow:auto;overflow-wrap:anywhere}\n.body figure{margin:0}.body img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:6px auto}\n.body figcaption{font-size:12px;margin:6px 0}.body p{margin:6px 0}\n.body table{border-collapse:collapse;font-size:12px;margin:6px 0;width:max-content}\n.body:not([data-kind=table]) td,.body:not([data-kind=table]) th{padding:3px 6px;border:1px solid #8885;white-space:nowrap}\n.body[data-kind=equation] td,.body[data-kind=equation] th{border:0}\n.body math{font-size:1.15em;overflow:visible}.body math[display=block]{margin:8px 0}\na{color:light-dark(#1757b1,#9ac3ff);text-decoration:underline}";
 (()=>{
  const C=IperPaperCore,P=IperPaperPaper,PDF=IperPaperPDF;
  function fullCaption(target,key){
@@ -17,6 +17,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  body.className="body";card.append(header,body);const mathStyle=document.createElement("style");
  mathStyle.textContent=IP_KATEX_CSS+"\n.body[data-kind=equation] table{font-size:14px}.body .katex-display{margin:.2em 0}.body .katex .katex-html{overflow-wrap:normal}.body .katex .katex-mathml math{margin:0}";
  const tableStyle=document.createElement("style");tableStyle.textContent=".card:has(.body[data-kind=table]){max-width:min(900px,calc(100vw - 24px));max-height:calc(100vh - 24px)}\n.card:has(.body[data-kind=table]) header{position:sticky;top:0;background:light-dark(#fff,#202124);z-index:1}\n.body[data-kind=table]{font-family:\"Times New Roman\",serif;font-size:13px;line-height:1.35}\n.body[data-kind=table] figure{margin:0}\n.body[data-kind=table] table{margin:7px auto 2px;border-collapse:collapse;font:inherit;width:max-content;max-width:none}\n.body[data-kind=table] td,.body[data-kind=table] th{border:0;padding:2px 6px;font-weight:inherit;text-align:center;vertical-align:middle;white-space:nowrap}\n.body[data-kind=table] td:first-child,.body[data-kind=table] th:first-child{text-align:left}\n.body[data-kind=table] figcaption,.body[data-kind=table] caption{font:inherit;text-align:left;white-space:normal;margin:3px 0 6px}\n.body[data-kind=table] caption{caption-side:top}\n";
+ tableStyle.textContent+=" .body[data-kind=table]{min-width:0;width:auto;max-width:100%;overflow-x:auto;overflow-y:visible}\n.body[data-kind=table] table{display:table!important}\n.body[data-kind=table] thead{display:table-header-group!important}\n.body[data-kind=table] tbody{display:table-row-group!important}\n.body[data-kind=table] tfoot{display:table-footer-group!important}\n.body[data-kind=table] tr{display:table-row!important}\n.body[data-kind=table] td,.body[data-kind=table] th{display:table-cell!important}\n.body[data-kind=table] caption{display:table-caption!important}\n";
  shadow.append(style,mathStyle,tableStyle,card);document.documentElement.append(host);
  let current=null,serial=0,showTimer,hideTimer,raf=0,mouse=null,route=location.href,enabled=true;
  const cache=new Map();
@@ -175,10 +176,14 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  function cancelClose(){clearTimeout(hideTimer);hideTimer=0;}
  function position(){
   if(!current||!current.isConnected||host.style.display==="none")return;
-  const r=current.getBoundingClientRect(),b=card.getBoundingClientRect();
-  const left=Math.max(10,Math.min(r.left,document.documentElement.clientWidth-b.width-10));let top=r.bottom+8;
-  if(top+b.height>innerHeight-10&&r.top-b.height-8>=10)top=r.top-b.height-8;
-  else top=Math.max(10,Math.min(top,innerHeight-b.height-10));
+  const r=current.getBoundingClientRect();
+  const viewportWidth=document.documentElement.clientWidth,viewportHeight=document.documentElement.clientHeight;
+  host.style.maxWidth=Math.max(1,viewportWidth-24)+"px";
+  card.style.maxWidth=Math.min(body.dataset.kind==="table"?900:body.dataset.kind==="figure"?620:660,Math.max(1,viewportWidth-24))+"px";
+  const b=card.getBoundingClientRect();
+  const left=Math.max(10,Math.min(r.left,viewportWidth-b.width-10));let top=r.bottom+8;
+  if(top+b.height>viewportHeight-10&&r.top-b.height-8>=10)top=r.top-b.height-8;
+  else top=Math.max(10,Math.min(top,viewportHeight-b.height-10));
   host.style.left=left+"px";host.style.top=top+"px";
  }
  new ResizeObserver(position).observe(card);

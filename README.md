@@ -2,7 +2,7 @@
 
 Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables and equations to see previews without leaving the paper. Citations are intentionally left to alphaXiv's existing hover cards; the extension does not create citation tooltips.
 
-## Status — 0.1.11 experimental
+## Status — 0.1.12 experimental
 
 One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. Equation previews prefer locally bundled KaTeX 0.19.1 with its TeX fonts; if TeX metadata is missing, unsupported, or the fonts fail to load, the original MathML rendering is retained. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory. Tooltips omit the project name, arXiv HTML source link and revision-status footer for a cleaner reading experience. Titles contain only the reference type and number. Preview artwork is decoded before the tooltip is revealed, avoiding intermediate loading cards and image-driven layout shifts. The first hover may take longer on a slow connection; failed image loads time out after eight seconds and can fall back to a rendered PDF crop.
 
@@ -38,6 +38,8 @@ If the repository is private, sign in with an authorized GitHub account. No depe
 Both browsers load the same files. The manifest declares a Chrome service worker and a Firefox background script using the same JavaScript. No store listing is available yet.
 
 ## Try it on alphaXiv
+
+Table layout regression: [HiT (2611.22962)](https://www.alphaxiv.org/pdf/2611.22962), page 11, Table 5. The preview should retain four columns and four data rows, rather than flattening the table into a line. Class-based LaTeXML table structures are normalized into actual HTML tables, and display roles and viewport width are explicitly constrained. Very wide tables can scroll horizontally within the tooltip. Live verification of this paper is pending.
 
 Table regression: [DINOv3](https://www.alphaxiv.org/pdf/2508.10104), Table 6 (video classification). Table previews preserve supported LaTeXML alignment, cell spans, border rules, font emphasis and inline colors instead of using a generic grid. Table defaults are explicitly applied during DOM reconstruction: semantic HTML header cells do not automatically become bold, and borders are drawn only when specified by supported source formatting. Explicit author emphasis is retained. The original source stylesheets are not injected. Table typography and layout remain a reconstruction, not an exact PDF crop; conversion may omit original styling.
 

@@ -81,3 +81,12 @@ if(neutralTh[1].style.fontWeight!=="bold"||neutralTh[1].style.borderBottomStyle!
 if(neutralTh[2].style.fontStyle!=="inherit"||neutralTh[2].parentElement.style.fontStyle!=="italic")throw Error("Inherited row style lost");
 if(neutral.querySelector("td span").style.fontWeight!=="bold")throw Error("Explicit best-value emphasis lost");
 document.getElementById("result").textContent+=" Neutral table header checks passed.";
+
+const classTable='<figure class="ltx_table"><div class="ltx_tabular"><div class="ltx_thead"><div class="ltx_tr"><span class="ltx_th">Model</span><span class="ltx_th">Block layout</span><span class="ltx_th">GFLOPs</span><span class="ltx_th">FID</span></div></div><div class="ltx_tbody">'+[["HiT-B/16","2/2/10/2/2","18.3","8.48"],["HiT-B/16","2/3/8/3/2","19.3","7.60"],["HiT-B/16","3/2/8/2/3","21.3","6.81"],["HiT-B/16","3/3/6/3/3","22.2","6.61"]].map((row,i)=>'<div class="ltx_tr'+(i===3?' ltx_font_bold':'')+'">'+row.map(v=>'<span class="ltx_td">'+v+'</span>').join('')+'</div>').join('')+'</div></div><figcaption>Table 5: Block allocation.</figcaption></figure>';
+const classPreview=IperPaperPaper.preview(IperPaperPaper.parse(classTable,base).resolve("table:5"),base,"table");
+const semantic=classPreview.querySelector("table");
+if(!semantic||semantic.rows.length!==5||[...semantic.rows].some(row=>row.cells.length!==4))throw Error("Table 5 structure flattened");
+document.getElementById("preview").append(classPreview);
+if(getComputedStyle(semantic.rows[1]).display!=="table-row"||getComputedStyle(semantic.rows[1].cells[0]).display!=="table-cell")throw Error("Table display roles broken");
+if(semantic.rows[2].getBoundingClientRect().top<=semantic.rows[1].getBoundingClientRect().top)throw Error("Table rows overlap");
+document.getElementById("result").textContent+=" Table layout checks passed.";
