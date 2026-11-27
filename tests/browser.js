@@ -17,3 +17,11 @@ for(const [key,id] of [["figure:4","F4"],["table:1","T1"],["equation:1","E1"],["
 }
 if(idx.resolve("equation:99")!==null)throw Error("Unexpected match");
 document.getElementById("result").textContent="Four reference and safety checks passed.";
+
+const svgHtml='<figure class="ltx_figure"><figcaption>Figure 2: plots</figcaption><svg viewBox="0 0 100 50" onload="alert(1)"><defs><linearGradient id="g"><stop offset="0" stop-color="red"/></linearGradient></defs><rect width="100" height="50" fill="url(#g)"/><script>alert(1)</script><foreignObject><iframe src="https://example.com"></iframe></foreignObject><use href="https://example.com/a.svg#x"/></svg></figure>';
+const svgIndex=IperPaperPaper.parse(svgHtml,base),svgFragment=IperPaperPaper.preview(svgIndex.resolve("figure:2"),base);
+if(!svgFragment.querySelector("svg rect"))throw Error("Inline SVG artwork missing");
+if(svgFragment.querySelector("script,foreignObject,iframe,[onload],use[href]"))throw Error("Unsafe SVG copied");
+if(!svgFragment.querySelector("rect").getAttribute("fill").startsWith("url(#ip-svg-"))throw Error("SVG local ID not rewritten");
+document.getElementById("preview").append(svgFragment);
+document.getElementById("result").textContent="Five reference and safety checks passed.";

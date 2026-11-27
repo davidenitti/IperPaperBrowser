@@ -40,7 +40,38 @@ const IperPaperPaper=(()=>{
  const mathTags=new Set("math mrow mi mn mo mtext ms mspace mfrac msqrt mroot mstyle merror mpadded mphantom mfenced menclose msub msup msubsup munder mover munderover mmultiscripts mprescripts none mtable mtr mlabeledtr mtd maligngroup malignmark semantics".split(" "));
  const mathAttrs=new Set("display mathvariant mathsize stretchy symmetric fence separator form accent accentunder largeop movablelimits lspace rspace minsize maxsize linethickness numalign denomalign bevelled notation width height depth voffset lquote rquote open close separators rowalign columnalign rowspacing columnspacing rowlines columnlines frame framespacing rowspan columnspan scriptlevel displaystyle".split(" "));
  const forbidden=new Set("script style iframe object embed link meta base form input button textarea select audio video source picture svg annotation annotation-xml noscript template".split(" "));
- const mathNS="http://www.w3.org/1998/Math/MathML";
+ const mathNS="http://www.w3.org/1998/Math/MathML",svgNS="http://www.w3.org/2000/svg";
+ const svgTags=new Set("svg g path rect circle ellipse line polyline polygon text tspan defs clipPath mask linearGradient radialGradient stop symbol use pattern title desc".split(" "));
+ const svgAttrs=new Set("viewBox width height x y x1 y1 x2 y2 cx cy r rx ry d points transform fill stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit opacity fill-opacity stroke-opacity fill-rule clip-rule clip-path mask font-family font-size font-weight font-style text-anchor dominant-baseline dx dy rotate preserveAspectRatio gradientUnits gradientTransform offset stop-color stop-opacity fx fy spreadMethod patternUnits patternContentUnits patternTransform clipPathUnits maskUnits maskContentUnits id href".split(" "));
+ let svgSerial=0;
+ function safeSvg(source){
+  const prefix="ip-svg-"+(++svgSerial)+"-",ids=new Map();
+  for(const el of [source,...source.querySelectorAll("[id]")])if(el.id)ids.set(el.id,prefix+ids.size);
+  let count=0;
+  function copy(node){
+   if(++count>30000)return null;
+   if(node.nodeType===3)return document.createTextNode(node.textContent);
+   if(node.nodeType!==1||node.namespaceURI!==svgNS||!svgTags.has(node.localName))return null;
+   const out=document.createElementNS(svgNS,node.localName);
+   for(const a of node.attributes){
+    const name=a.localName;let v=a.value;
+    if(!svgAttrs.has(name)||v.length>500000)continue;
+    if(name==="id"){if(ids.has(v))out.setAttribute(name,ids.get(v));continue;}
+    if(name==="href"){if(v.startsWith("#")&&ids.has(v.slice(1)))out.setAttribute("href","#"+ids.get(v.slice(1)));continue;}
+    if(/url\s*\(/i.test(v)){
+     const m=v.match(/^url\(\s*['"]?#([^'")\s]+)['"]?\s*\)$/i);
+     if(!m||!ids.has(m[1]))continue;
+     v="url(#"+ids.get(m[1])+")";
+    }
+    out.setAttribute(name,v);
+   }
+   for(const child of node.childNodes){const c=copy(child);if(c)out.append(c);}
+   return out;
+  }
+  const out=copy(source);
+  if(!out||!out.querySelector("path,rect,circle,ellipse,line,polyline,polygon,text,use"))return null;
+  out.setAttribute("role","img");return out;
+ }
  function preview(source,base){
   const fragment=document.createDocumentFragment();let budget=12000;
   function clone(node,parent){
@@ -48,6 +79,7 @@ const IperPaperPaper=(()=>{
    if(node.nodeType===3){parent.append(document.createTextNode(node.textContent));return;}
    if(node.nodeType!==1)return;
    const tag=node.localName.toLowerCase(),math=node.namespaceURI===mathNS;
+   if(node.namespaceURI===svgNS&&tag==="svg"){const safe=safeSvg(node);if(safe)parent.append(safe);return;}
    if(forbidden.has(tag)||(math&&!mathTags.has(tag)))return;
    if(!math&&!htmlTags.has(tag)){for(const child of node.childNodes)clone(child,parent);return;}
    const out=math?document.createElementNS(mathNS,tag):document.createElement(tag);
@@ -57,7 +89,7 @@ const IperPaperPaper=(()=>{
    }else if(tag==="img"){
     const src=C.safeAsset(node.getAttribute("src"),base);
     if(!src){parent.append(document.createTextNode("[Image unavailable]"));return;}
-    out.referrerPolicy="no-referrer";out.alt=node.getAttribute("alt")||"Paper figure";out.loading="lazy";out.src=src;
+    out.referrerPolicy="no-referrer";out.alt=node.getAttribute("alt")||"Paper figure";out.loading="eager";out.src=src;
     out.addEventListener("error",()=>out.replaceWith(document.createTextNode("[Image unavailable — open arXiv source]")),{once:true});
    }else if(tag==="td"||tag==="th"){
     for(const a of ["rowspan","colspan"]){const n=Number(node.getAttribute(a));if(Number.isInteger(n)&&n>0&&n<=100)out.setAttribute(a,String(n));}

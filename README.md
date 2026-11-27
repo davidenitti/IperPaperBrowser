@@ -2,11 +2,11 @@
 
 Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables, equations and numbered citations to see previews without leaving the paper.
 
-## Status — 0.1.0 experimental
+## Status — 0.1.1 experimental
 
 One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory.
 
-**Live alphaXiv integration has not yet been tested in an actual browser.** The adapter assumes accessible PDF.js annotation and text layers. Missing HTML, ambiguous references, unusual link destinations and changes to alphaXiv may prevent previews. Individual symbol explanations and PDF-only region detection are future work.
+**Initial user testing confirmed hover and caption retrieval in alphaXiv (DINOv3).** The artwork fallback still needs live validation. The adapter assumes accessible PDF.js annotation and text layers. Missing HTML, ambiguous references, unusual link destinations and changes to alphaXiv may prevent previews. Individual symbol explanations and PDF-only region detection are future work.
 
 ## Installation
 
@@ -38,6 +38,8 @@ If the repository is private, sign in with an authorized GitHub account. No depe
 Both browsers load the same files. The manifest declares a Chrome service worker and a Firefox background script using the same JavaScript. No store listing is available yet.
 
 ## Try it on alphaXiv
+
+Regression case: [DINOv3](https://www.alphaxiv.org/pdf/2508.10104), Figure 2. Some LaTeXML conversions expose captions without ordinary image links. The extension preserves allowlisted inline SVG and tries an approximate crop from a rendered PDF page containing the matching figure caption. If the destination page has not been rendered, click the original link first, then return and retry. The tooltip explicitly labels approximate crops and unavailable artwork.
 
 Open [RT-DETR (2304.08069)](https://www.alphaxiv.org/pdf/2304.08069). Wait for the PDF to render, then hover an existing linked Figure 4, Equation (1), Table 1, or numbered bibliography citation. The extension attempts to match the visible link label to the corresponding target in arXiv's structured HTML. Click the original link as usual to navigate. Move onto the preview to scroll larger tables, and press Escape to dismiss.
 
@@ -75,6 +77,7 @@ manifest.json        Shared Firefox / Chrome configuration
 src/core.js          Pure reference and version parsing helpers
 src/background.js    Validated arXiv HTML fetch and memory cache
 src/paper.js         LaTeXML indexing and safe DOM reconstruction
+src/pdf-preview.js   Approximate figure crops from rendered PDF canvases
 src/content.js       alphaXiv PDF hover adapter and tooltip
 popup.*              Enable / disable UI
 tests/               Unit tests and synthetic browser fixture
@@ -86,13 +89,13 @@ Run unit tests (Node.js 18+; no npm install):
 node --test tests/core.test.cjs
 ```
 
-Open `tests/browser.html` in a browser to exercise reference indexing and safe rendering with a synthetic LaTeXML fixture. Then use the live smoke test above in both browsers. Papers without corresponding HTML have no preview in this version. No undocumented alphaXiv API is required.
+Open `tests/browser.html` in a browser to exercise reference indexing and safe rendering with a synthetic LaTeXML fixture. Then use the live smoke test above in both browsers. Papers without corresponding HTML may have an approximate figure crop if the relevant PDF page is already rendered. No undocumented alphaXiv API is required.
 
 ## Roadmap
 
 - Validate the adapter on real Firefox and Chrome sessions.
 - Handle more reference formats, exact revision discovery and PDF-only papers.
-- Add native PDF region previews when structured HTML is missing.
+- Extend PDF region previews to unrendered pages and improve exact artwork boundaries.
 - Add contextual mathematical symbol explanations and persistent annotations using the IperPaper model.
 - Package and sign browser-store releases.
 

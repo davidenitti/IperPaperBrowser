@@ -1,10 +1,10 @@
 "use strict";
 const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none;color-scheme:light dark}\n.card{box-sizing:border-box;width:max-content;max-width:min(660px,calc(100vw - 24px));max-height:min(65vh,560px);overflow:auto;background:light-dark(#fff,#202124);color:light-dark(#17202c,#e8eaed);border:1px solid light-dark(#cbd5e1,#51545a);border-radius:10px;box-shadow:0 10px 32px #0004;padding:12px 15px;font:14px/1.5 system-ui,sans-serif;overscroll-behavior:contain}\nheader{font-weight:650;font-size:13px;border-bottom:1px solid #8885;padding-bottom:7px;margin-bottom:8px}\n.body{max-width:100%;overflow:auto;overflow-wrap:anywhere}\n.body figure{margin:0}.body img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:6px auto}\n.body figcaption{font-size:12px;margin:6px 0}.body p{margin:6px 0}\n.body table{border-collapse:collapse;font-size:12px;margin:6px 0;width:max-content}\n.body td,.body th{padding:3px 6px;border:1px solid #8885;white-space:nowrap}\n.body[data-kind=equation] td,.body[data-kind=equation] th{border:0}\n.body math{font-size:1.15em;overflow:visible}.body math[display=block]{margin:8px 0}\nfooter{margin-top:8px;font-size:11px;color:light-dark(#475569,#b0b7c3)}a{color:light-dark(#1757b1,#9ac3ff);text-decoration:underline}";
 (()=>{
- const C=IperPaperCore,P=IperPaperPaper;
+ const C=IperPaperCore,P=IperPaperPaper,PDF=IperPaperPDF;
  const LINK=".annotationLayer a,.linkAnnotation a,[data-annotation-id] a",PAGE=".page,[data-page-number]";
  const host=document.createElement("div");host.id="iperpaper-browser-preview";
- const shadow=host.attachShadow({mode:"closed"}),style=document.createElement("style");style.textContent=IP_STYLE;
+ const shadow=host.attachShadow({mode:"closed"}),style=document.createElement("style");style.textContent=IP_STYLE+"\n.body svg,.body canvas{display:block;max-width:100%;height:auto;margin:6px auto}.ip-pdf-fallback p{font-size:11px;opacity:.75}.ip-figure-warning{font-size:12px;font-style:italic;opacity:.8}";
  const card=document.createElement("div");card.className="card";card.setAttribute("role","region");card.setAttribute("aria-label","IperPaper reference preview");
  const header=document.createElement("header"),body=document.createElement("div"),footer=document.createElement("footer");
  body.className="body";card.append(header,body,footer);shadow.append(style,card);document.documentElement.append(host);
@@ -88,12 +88,29 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    if(token!==serial||current!==link||!link.isConnected||C.base(id)!==C.base(C.paperId(location.href)||""))return;
    const target=index.resolve(key);body.replaceChildren();
    if(target)body.append(P.preview(target,index.url));else body.textContent="No unique structured target found for this reference.";
+   if(kind==="figure"){
+    const fallback=()=>{
+     if(token!==serial||current!==link||body.querySelector("img,svg,.ip-pdf-fallback"))return;
+     const crop=PDF.figure(key);
+     if(crop){body.querySelector(".ip-figure-warning")?.remove();body.prepend(crop);}
+     else if(!body.querySelector(".ip-figure-warning")){
+      const note=document.createElement("p");note.className="ip-figure-warning";
+      note.textContent="Figure artwork unavailable in HTML and no rendered PDF caption region was found. Click the original reference to display the figure, then return and hover again.";
+      body.prepend(note);
+     }
+     position();
+    };
+    for(const img of body.querySelectorAll("img"))img.addEventListener("error",()=>queueMicrotask(fallback),{once:true});
+    fallback();
+   }
    if(!body.textContent.trim()&&!body.querySelector("img,math"))body.textContent="No preview content available.";
    const source=document.createElement("a");source.href=index.url+(target?.id?"#"+encodeURIComponent(target.id):"");
    source.textContent="Open arXiv HTML";source.target="_blank";source.rel="noopener noreferrer";footer.append(source);
    if(!C.versioned(id))footer.append(" · PDF revision not confirmed; numbering may differ.");
    position();
-  }).catch(e=>{if(token!==serial||current!==link)return;body.textContent="Preview unavailable: "+e.message;footer.textContent="The original PDF link still works.";position();});
+  }).catch(e=>{if(token!==serial||current!==link)return;body.textContent="Preview unavailable: "+e.message;
+   if(kind==="figure"){const crop=PDF.figure(key);if(crop)body.replaceChildren(crop);}
+   footer.textContent="The original PDF link still works.";position();});
  }
  function activate(link){
   if(!enabled||!C.paperId(location.href)){if(current)close();return;}
