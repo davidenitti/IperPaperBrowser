@@ -365,6 +365,11 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  let pressedCitation=null;
  // Snapshot before the reader's pointerdown handler can dismiss its card.
  window.addEventListener("pointerdown",e=>{pressedCitation=citationIntent(e);},{capture:true,passive:true});
+ function openCitation(destination,id){
+  chrome.runtime.sendMessage({type:"iperpaper:open-citation",destination,id},r=>{
+   if(chrome.runtime.lastError||!r?.ok)console.warn("IperPaperBrowser: unable to open citation tab",chrome.runtime.lastError?.message||r?.error);
+  });
+ }
  function onCitationClick(e){
   if(e.composedPath().includes(host))return;
   if(current)close();
@@ -375,16 +380,15 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   if(snapshot&&link===snapshot.link&&snapshot.route===location.href&&performance.now()-snapshot.time<1500&&Math.hypot(e.clientX-snapshot.x,e.clientY-snapshot.y)<12){
    if(!intent||!intent.destination)intent=snapshot.destination||snapshot.title||snapshot.action?snapshot:intent;
   }
-  if(!intent||!intent.destination&&!intent.title&&!intent.action)return;
+  if(!intent||!intent.id||!intent.destination&&!intent.title)return;
   e.preventDefault();e.stopImmediatePropagation();
-  if(intent.destination){location.assign(intent.destination);return;}
+  if(intent.destination){openCitation(intent.destination,intent.id);return;}
   // Use exact-title arXiv lookup only on a user click; never guess a paper.
   (async()=>{
    const dest=intent.title&&intent.id?await searchTitle(intent.title,intent.id):null;
    if(location.href!==intent.route)return;
-   if(dest){location.assign(dest);return;}
-   // If the card has a known working paper control, preserve its behavior.
-   if(intent.action?.isConnected)intent.action.click();
+   if(dest)openCitation(dest,intent.id);
+   // Never invoke a native action that might replace the current reading tab.
   })();
  }
  window.addEventListener("click",onCitationClick,{capture:true});

@@ -66,14 +66,29 @@ async function lookupTitle(title){
   titleCache.set(key,xml);return xml;
  }finally{clearTimeout(timeout);}
 }
+// Opening a tab in the background context also works after an async title lookup.
+function openCitationTab(raw,sender,reply){
+ const destination=IperPaperCore.paperLink(raw);
+ if(!destination){reply({error:"Invalid citation destination."});return;}
+ const options={url:destination,active:true};
+ if(Number.isInteger(sender.tab?.id))options.openerTabId=sender.tab.id;
+ chrome.tabs.create(options,tab=>{
+  if(chrome.runtime.lastError||!tab)reply({error:chrome.runtime.lastError?.message||"Unable to open citation tab."});
+  else reply({ok:true});
+ });
+}
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
- if(!["iperpaper:get-html","iperpaper:get-image","iperpaper:lookup-title"].includes(message?.type))return false;
+ if(!["iperpaper:get-html","iperpaper:get-image","iperpaper:lookup-title","iperpaper:open-citation"].includes(message?.type))return false;
  let url;try{url=new URL(sender.url);}catch{reply({error:"Invalid sender."});return false;}
  const current=url.pathname.replace(/^\/pdf\//,"").replace(/\/$/,"");
  if(url.protocol!=="https:"||!["www.alphaxiv.org","alphaxiv.org"].includes(url.hostname)||
     !url.pathname.startsWith("/pdf/")||!ID.test(current)||typeof message.id!=="string"||!ID.test(message.id)||
     current.replace(/v\d+$/,"")!==message.id.replace(/v\d+$/,"")||(/v\d+$/.test(current)&&current!==message.id)){
   reply({error:"Invalid paper request."});return false;
+ }
+ if(message.type==="iperpaper:open-citation"){
+  if(typeof message.destination!=="string"||message.destination.length>2048){reply({error:"Invalid citation destination."});return false;}
+  openCitationTab(message.destination,sender,reply);return true;
  }
  if(message.type==="iperpaper:lookup-title"){
   if(typeof message.title!=="string"||message.title.length<12||message.title.length>350){reply({error:"Invalid title."});return false;}
