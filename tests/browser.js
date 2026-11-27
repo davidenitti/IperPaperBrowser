@@ -72,3 +72,12 @@ if(cells[0].style.textAlign!=="left"||cells[0].querySelector("span").style.fontS
 if(cells[1].style.textAlign!=="right"||!cells[1].style.backgroundColor||!cells[1].style.color||cells[1].querySelector("span").style.fontWeight!=="bold")throw Error("Table emphasis or color lost");
 if(cells[1].style.position||cells[1].style.backgroundImage)throw Error("Unsafe style copied");
 document.getElementById("result").textContent+=" Table formatting checks passed.";
+
+const neutralHtml='<figure class="ltx_table"><figcaption>Table 7: Formatting regression</figcaption><table><tr><th>Model name</th><th class="ltx_font_bold ltx_border_b">Explicit heading</th><td><span class="ltx_font_bold">99.0</span></td></tr><tr class="ltx_font_italic"><th>Row label</th><td>12</td></tr></table></figure>';
+const neutral=IperPaperPaper.preview(IperPaperPaper.parse(neutralHtml,base).resolve("table:7"),base,"table");
+const neutralTh=neutral.querySelectorAll("th");
+if(neutralTh[0].style.fontWeight!=="inherit"||neutralTh[0].style.borderTopStyle!=="none"&&neutralTh[0].style.borderTopWidth!=="0px")throw Error("Unstyled header must not receive artificial bold or grid lines");
+if(neutralTh[1].style.fontWeight!=="bold"||neutralTh[1].style.borderBottomStyle!=="solid")throw Error("Explicit header formatting lost");
+if(neutralTh[2].style.fontStyle!=="inherit"||neutralTh[2].parentElement.style.fontStyle!=="italic")throw Error("Inherited row style lost");
+if(neutral.querySelector("td span").style.fontWeight!=="bold")throw Error("Explicit best-value emphasis lost");
+document.getElementById("result").textContent+=" Neutral table header checks passed.";

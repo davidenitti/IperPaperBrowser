@@ -90,7 +90,14 @@ const IperPaperPaper=(()=>{
  // Preserve only known, non-executable LaTeXML formatting in table previews.
  // Never copy raw class/style attributes or external stylesheet references.
  function tableFormatting(source,out){
+  // LaTeXML uses <th> for row labels as well as actual emphasized headings.
+  // Neutralize browser defaults before applying explicit author formatting.
   const rules={};
+  const tag=source.localName;
+  if(tag==="table")Object.assign(rules,{"font-family":'"Times New Roman", Times, serif',"font-size":"13px","line-height":"1.3","font-weight":"normal","border-collapse":"collapse","border":"0","margin":"7px auto 2px","width":"max-content","max-width":"none"});
+  if(tag==="td"||tag==="th")Object.assign(rules,{"font-family":"inherit","font-size":"inherit","font-weight":"inherit","font-style":"inherit","border":"0","padding":"2px 6px","text-align":"center","vertical-align":"middle","white-space":"nowrap"});
+  if(tag==="figcaption"||tag==="caption")Object.assign(rules,{"font-family":'"Times New Roman", Times, serif',"font-size":"13px","font-weight":"normal","line-height":"1.35","text-align":"left","white-space":"normal","margin":"3px 0 6px"});
+  if((tag==="td"||tag==="th")&&!source.previousElementSibling)rules["text-align"]="left";
   const apply=(name,value)=>{rules[name]=value;};
   for(const name of (source.getAttribute("class")||"").split(/\s+/)){
    const font=name.match(/^ltx_font_(bold|medium|upright|italic|slanted|smallcaps|serif|sansserif|typewriter)$/);
@@ -109,6 +116,7 @@ const IperPaperPaper=(()=>{
    const align=name.match(/^ltx_align_(left|right|center|justify|top|bottom|middle|baseline)$/);
    if(align)apply(/^(left|right|center|justify)$/.test(align[1])?"text-align":"vertical-align",align[1]);
    if(name==="ltx_centering")apply("text-align","center");
+   if(name==="ltx_align_char")apply("text-align","right");
    if(name==="ltx_tag_table")apply("font-weight","bold");
    if(/^ltx_border_[trbl]+$/.test(name)){
     const edges=name.slice("ltx_border_".length);
