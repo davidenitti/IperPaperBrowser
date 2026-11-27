@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IperPaperBrowser",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Hover equations, figures and tables in alphaXiv; native citation previews remain unchanged.",
   "permissions": [
     "storage"

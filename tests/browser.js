@@ -44,3 +44,12 @@ document.getElementById("result").textContent="Six reference and safety checks p
  if(failed.complete||broken.querySelector("img"))throw Error("Broken image remains in staged preview");
  document.getElementById("result").textContent+=" Artwork readiness checks passed.";
 })().catch(e=>{document.getElementById("result").textContent="FAIL: "+e.message;throw e;});
+
+const grouped='<table class="ltx_equationgroup" id="G"><tbody><tr id="E2"><td><math><mi>x</mi></math></td><td class="ltx_eqn_eqno"><span class="ltx_tag_equation">(2)</span></td></tr><tr id="E3"><td><math><mi>y</mi></math></td><td class="ltx_eqn_eqno"><span class="ltx_tag_equation">(3)</span></td></tr></tbody></table><a href="#G">2</a><a href="#G">3</a>';
+const groupIndex=IperPaperPaper.parse(grouped,base);
+for(const [number,symbol] of [[2,"x"],[3,"y"]]){
+ const target=groupIndex.resolve("equation:"+number);
+ if(target?.id!=="E"+number)throw Error("Grouped equation target "+number);
+ const preview=IperPaperPaper.preview(target,base,"equation");
+ if(preview.querySelector("math")?.textContent!==symbol||preview.textContent.includes("("+number+")")||preview.querySelectorAll("math").length!==1)throw Error("Grouped equation preview "+number);
+}

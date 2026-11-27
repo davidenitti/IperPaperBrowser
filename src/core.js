@@ -45,7 +45,7 @@ const IperPaperCore=(function createCore(){
   let dest=String(href??"");
   try{dest=decodeURIComponent(dest);}catch{}
   const fragment=dest.replace(/^.*#/,"");
-  if(/^(?:cite|citation|bib)[.:-]/i.test(fragment))return null;
+  if(/^(?:cite|citation|bib|section|subsection|chapter|appendix)[.:-]/i.test(fragment))return null;
   if(/^\s*\[\d+(?:\s*[,–-]\s*\d+)*\]\s*$/.test(norm(text)))return null;
   const fromMetadata=new Set();
   for(const raw of labels){
@@ -57,7 +57,14 @@ const IperPaperCore=(function createCore(){
   if(fromMetadata.size>1)return null;
   const metadata=[...fromMetadata][0]||null;
   if(!href)return allowLabelOnly?metadata:null;
-  const primary=ref(text,href,context);
+  let primary=ref(text,href,context);
+  if(!primary){
+   const numbers=new Set(labels.map(x=>norm(x)).filter(x=>/^\(?[A-Z]?\d+(?:\.\d+)*[a-z]?\)?$/i.test(x)).map(label));
+   if(numbers.size===1){
+    const n=[...numbers][0],visible=label(text);
+    if(!visible||visible===n)primary=ref(n,href,context);
+   }
+  }
   // A named destination with a conflicting type must not be overridden.
   const type=fragment.match(/^(figure|fig|table|tab|equation|eq)[.:-]/i);
   if(metadata&&type&&!metadata.startsWith(kinds[type[1].toLowerCase()]+":"))return null;

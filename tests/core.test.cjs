@@ -221,3 +221,6 @@ const metadataCases=[
   ]
 ];
 for(const [text,href,context,labels,allow,expected] of metadataCases)test('link metadata '+JSON.stringify([text,href,labels]),()=>assert.equal(C.resolveLink(text,href,context,labels,allow),expected));
+
+const numericMetadataCases=[["","#equation.3","",["3"],false,"equation:3"],["?","#page=4","Equation 3",["3"],false,"equation:3"],["","#page=4","Equation 3",["3"],false,"equation:3"],["","#page=49","Vo et al., 2024",["2024"],false,null],["3","#section.3","Equation 3",["3"],false,null],["2","#equation.2","",["2"],false,"equation:2"],["3","#cite.X","Equation 3",["3"],false,null]];
+for(const [t,h,c,l,a,e] of numericMetadataCases)test('numeric metadata '+JSON.stringify([t,h,c,l]),()=>assert.equal(C.resolveLink(t,h,c,l,a),e));

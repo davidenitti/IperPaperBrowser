@@ -7,7 +7,7 @@ const IperPaperPaper=(()=>{
  function parse(html,url){
   // Template contents are inert; no remote script, image or stylesheet executes here.
   const template=document.createElement("template");template.innerHTML=html;
-  const doc=template.content,refs=new Map();
+  const doc=template.content,refs=new Map(),explicitEquations=new Map();
   function add(k,el){if(!k||!el)return;const list=refs.get(k)||[];if(!list.includes(el))list.push(el);refs.set(k,list);}
   for(const [kind,sel] of Object.entries(selectors)){
    for(const el of doc.querySelectorAll(sel)){
@@ -21,6 +21,20 @@ const IperPaperPaper=(()=>{
     }
    }
   }
+  // LaTeXML can place several numbered rows in a single equationgroup.
+  // Bind each equation tag to the closest actual numbered row instead of
+  // treating the whole group as the target of every reference.
+  for(const tag of doc.querySelectorAll(".ltx_tag_equation,.ltx_eqn_eqno")){
+   const n=C.label(tag.textContent);if(!n)continue;
+   const owner=tag.closest(selectors.equation);
+   if(!owner)continue;
+   const row=tag.closest("tr");
+   const target=row&&owner.contains(row)&&row.querySelector("math")?row:owner;
+   const k=C.key("equation",n),list=explicitEquations.get(k)||[];
+   if(!list.includes(target))list.push(target);
+   explicitEquations.set(k,list);
+   add(k,target);
+  }
   for(const a of doc.querySelectorAll("a[href^='#']")){
    let id;try{id=decodeURIComponent(a.getAttribute("href").slice(1));}catch{continue;}
    const target=doc.getElementById(id),el=target?.closest(all);
@@ -31,7 +45,8 @@ const IperPaperPaper=(()=>{
    else if(n&&!typed)add(C.key(kind,n),el);
   }
   return {url,count:refs.size,resolve(k){
-   let list=refs.get(k)||[];
+   // Explicit numbered targets take precedence over inferred reference links.
+   let list=explicitEquations.get(k)||refs.get(k)||[];
    list=list.filter(el=>!list.some(other=>other!==el&&el.contains(other)));
    return list.length===1?list[0]:null;
   }};
@@ -72,12 +87,13 @@ const IperPaperPaper=(()=>{
   if(!out||!out.querySelector("path,rect,circle,ellipse,line,polyline,polygon,text,use"))return null;
   out.setAttribute("role","img");return out;
  }
- function preview(source,base){
+ function preview(source,base,kind=""){
   const fragment=document.createDocumentFragment();let budget=12000;
   function clone(node,parent){
    if(--budget<0)return;
    if(node.nodeType===3){parent.append(document.createTextNode(node.textContent));return;}
    if(node.nodeType!==1)return;
+   if(kind==="equation"&&node.matches(".ltx_tag_equation,.ltx_eqn_eqno"))return;
    const tag=node.localName.toLowerCase(),math=node.namespaceURI===mathNS;
    if(node.namespaceURI===svgNS&&tag==="svg"){const safe=safeSvg(node);if(safe)parent.append(safe);return;}
    if(forbidden.has(tag)||(math&&!mathTags.has(tag)))return;
@@ -96,7 +112,11 @@ const IperPaperPaper=(()=>{
    }
    parent.append(out);for(const child of node.childNodes)clone(child,out);
   }
-  clone(source,fragment);if(budget<0)fragment.append(document.createTextNode(" … Preview truncated."));
+  if(source.localName==="tr"){
+   const table=document.createElement("table"),tbody=document.createElement("tbody");
+   table.append(tbody);fragment.append(table);clone(source,tbody);
+  }else clone(source,fragment);
+  if(budget<0)fragment.append(document.createTextNode(" … Preview truncated."));
   return fragment;
  }
  // Prefer the main caption, not the separate captions of subfigures.

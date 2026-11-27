@@ -1,5 +1,5 @@
 "use strict";
-const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none;color-scheme:light dark}\n.card{box-sizing:border-box;width:max-content;max-width:min(660px,calc(100vw - 24px));max-height:min(65vh,560px);overflow:auto;background:light-dark(#fff,#202124);color:light-dark(#17202c,#e8eaed);border:1px solid light-dark(#cbd5e1,#51545a);border-radius:10px;box-shadow:0 10px 32px #0004;padding:12px 15px;font:14px/1.5 system-ui,sans-serif;overscroll-behavior:contain}\nheader{font-weight:650;font-size:13px;border-bottom:1px solid #8885;padding-bottom:7px;margin-bottom:8px}\n.body{max-width:100%;overflow:auto;overflow-wrap:anywhere}\n.body figure{margin:0}.body img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:6px auto}\n.body figcaption{font-size:12px;margin:6px 0}.body p{margin:6px 0}\n.body table{border-collapse:collapse;font-size:12px;margin:6px 0;width:max-content}\n.body td,.body th{padding:3px 6px;border:1px solid #8885;white-space:nowrap}\n.body[data-kind=equation] td,.body[data-kind=equation] th{border:0}\n.body math{font-size:1.15em;overflow:visible}.body math[display=block]{margin:8px 0}\na{color:light-dark(#1757b1,#9ac3ff);text-decoration:underline}";
+const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none;color-scheme:light dark}\n.card{box-sizing:border-box;width:max-content;max-width:min(660px,calc(100vw - 24px));min-width:0;max-height:min(65vh,560px);overflow:auto;background:light-dark(#fff,#202124);color:light-dark(#17202c,#e8eaed);border:1px solid light-dark(#cbd5e1,#51545a);border-radius:10px;box-shadow:0 10px 32px #0004;padding:12px 15px;font:14px/1.5 system-ui,sans-serif;overscroll-behavior:contain}\nheader{font-weight:650;font-size:13px;border-bottom:1px solid #8885;padding-bottom:7px;margin-bottom:8px}\n.body{max-width:100%;overflow:auto;overflow-wrap:anywhere}\n.body figure{margin:0}.body img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:6px auto}\n.body figcaption{font-size:12px;margin:6px 0}.body p{margin:6px 0}\n.body table{border-collapse:collapse;font-size:12px;margin:6px 0;width:max-content}\n.body td,.body th{padding:3px 6px;border:1px solid #8885;white-space:nowrap}\n.body[data-kind=equation] td,.body[data-kind=equation] th{border:0}\n.body math{font-size:1.15em;overflow:visible}.body math[display=block]{margin:8px 0}\na{color:light-dark(#1757b1,#9ac3ff);text-decoration:underline}";
 (()=>{
  const C=IperPaperCore,P=IperPaperPaper,PDF=IperPaperPDF;
  function fullCaption(target,key){
@@ -43,7 +43,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   const items=[],near=[];
   for(const span of page.querySelectorAll(".textLayer span")){
    const r=span.getBoundingClientRect();
-   if(!r.width||!r.height||r.bottom<rect.top-3||r.top>rect.bottom+3||r.right<rect.left-120||r.left>rect.right+40||span.querySelector("span"))continue;
+   if(!r.width||!r.height||r.bottom<rect.top-3||r.top>rect.bottom+3||r.right<rect.left-Math.max(150,rect.height*9)||r.left>rect.right+40||span.querySelector("span"))continue;
    near.push({x:r.left,y:r.top,t:span.textContent});
    if(!overlap(r,rect))continue;
    const walker=document.createTreeWalker(span,NodeFilter.SHOW_TEXT);let node;
@@ -111,7 +111,61 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   }
   return labels;
  }
+ let nativeObserver=null,nativeFrame=0,nativeTimer=0;
+ const hiddenNative=new Map(),savedTitles=new Map();
+ function restoreNative(){
+  nativeObserver?.disconnect();nativeObserver=null;
+  if(nativeFrame)cancelAnimationFrame(nativeFrame);nativeFrame=0;
+  clearTimeout(nativeTimer);nativeTimer=0;
+  for(const [el,old] of hiddenNative){
+   if(old===null)el.removeAttribute("data-iperpaper-hide-native");else el.setAttribute("data-iperpaper-hide-native",old);
+  }
+  hiddenNative.clear();
+  for(const [el,title] of savedTitles)if(el.isConnected&&!el.hasAttribute("title"))el.setAttribute("title",title);
+  savedTitles.clear();
+ }
+ function suppressNative(link,key){
+  const [kind,num]=key.split(":");
+  function matches(text){
+   const t=C.norm(text);
+   return C.typed(t)===key||t===num||t==="("+num+")";
+  }
+  for(const el of new Set([link,link.closest(".linkAnnotation,[data-annotation-id]")])){
+   if(el?.hasAttribute("title")&&matches(el.getAttribute("title"))){
+    savedTitles.set(el,el.getAttribute("title"));el.removeAttribute("title");
+   }
+  }
+  function scan(){
+   nativeFrame=0;
+   if(current!==link||host.style.display==="none")return;
+   const r=link.getBoundingClientRect();
+   const candidates=document.querySelectorAll('[role="tooltip"],[data-radix-popper-content-wrapper],[data-state="delayed-open"],[data-state="instant-open"]');
+   for(const el of candidates){
+    if(el===host||el.contains(host)||!matches(el.textContent))continue;
+    const wrapper=el.closest("[data-radix-popper-content-wrapper]")||el;
+    // Do not suppress complex native cards or anything far from this link.
+    if(!matches(wrapper.textContent)||wrapper.querySelector("img,button,a"))continue;
+    const box=wrapper.getBoundingClientRect();
+    if(!box.width||!box.height||box.width>240||box.height>100||
+       box.right<r.left-160||box.left>r.right+160||box.bottom<r.top-160||box.top>r.bottom+160)continue;
+    if(!hiddenNative.has(wrapper)){
+     hiddenNative.set(wrapper,wrapper.getAttribute("data-iperpaper-hide-native"));
+     wrapper.setAttribute("data-iperpaper-hide-native","");
+    }
+   }
+  }
+  function schedule(){if(!nativeFrame)nativeFrame=requestAnimationFrame(scan);}
+  nativeObserver=new MutationObserver(schedule);
+  nativeObserver.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["data-state","role","aria-hidden"]});
+  scan();
+  // Native tooltip may use a delayed portal or CSS transition.
+  nativeTimer=setTimeout(schedule,450);
+ }
+ const nativeStyle=document.createElement("style");
+ nativeStyle.textContent="[data-iperpaper-hide-native]{visibility:hidden!important;pointer-events:none!important}";
+ document.documentElement.append(nativeStyle);
  function close(){
+  restoreNative();
   clearTimeout(showTimer);clearTimeout(hideTimer);hideTimer=0;serial++;current=null;host.style.display="none";body.replaceChildren();
  }
  function delayClose(){if(current&&!hideTimer)hideTimer=setTimeout(()=>{hideTimer=0;close();},300);}
@@ -119,7 +173,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  function position(){
   if(!current||!current.isConnected||host.style.display==="none")return;
   const r=current.getBoundingClientRect(),b=card.getBoundingClientRect();
-  const left=Math.max(10,Math.min(r.left,innerWidth-b.width-10));let top=r.bottom+8;
+  const left=Math.max(10,Math.min(r.left,document.documentElement.clientWidth-b.width-10));let top=r.bottom+8;
   if(top+b.height>innerHeight-10&&r.top-b.height-8>=10)top=r.top-b.height-8;
   else top=Math.max(10,Math.min(top,innerHeight-b.height-10));
   host.style.left=left+"px";host.style.top=top+"px";
@@ -135,7 +189,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    if(!active())return;
    target=index.resolve(key);
    if(target){
-    fragment=P.preview(target,index.url);
+    fragment=P.preview(target,index.url,kind);
     const artwork=await P.prepareArtwork(fragment);
     if(!active())return;
     if(kind==="figure"&&(!artwork.complete||!fragment.querySelector("img,svg"))){
@@ -164,7 +218,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   if(!active())return;
   header.textContent=(kind[0].toUpperCase()+kind.slice(1)+" "+num)+" · IperPaper";
   body.dataset.kind=kind;body.replaceChildren(fragment);
-  host.style.display="block";position();
+  host.style.display="block";position();suppressNative(link,key);
  }
  function activate(link){
   if(!enabled||!C.paperId(location.href)){if(current)close();return;}
