@@ -63,3 +63,12 @@ const fallbackTarget=IperPaperPaper.parse(unknownTex,base).resolve("equation:11"
 const nativeFallback=IperPaperPaper.preview(fallbackTarget,base,"equation",true);
 if(!nativeFallback.querySelector("math")||nativeFallback.querySelector(".katex-html"))throw Error("Unsupported TeX must retain MathML");
 document.getElementById("result").textContent+=" KaTeX and MathML fallback checks passed.";
+
+const tableHtml='<figure class="ltx_table"><figcaption>Table 6: Test caption</figcaption><table><tr><th colspan="2" class="ltx_align_center ltx_border_tb"><span class="ltx_font_bold">Dataset</span></th></tr><tr><td class="ltx_align_left ltx_border_b"><span class="ltx_font_italic">Method</span></td><td class="ltx_align_right" style="background-color:#e0e0e0;color:#004400;position:fixed;background-image:url(https://example.com/tracker)"><span class="ltx_font_bold">98.1</span></td></tr></table></figure>';
+const styled=IperPaperPaper.preview(IperPaperPaper.parse(tableHtml,base).resolve("table:6"),base,"table");
+const th=styled.querySelector("th"),cells=styled.querySelectorAll("td");
+if(th.colSpan!==2||th.style.textAlign!=="center"||th.style.borderTopStyle!=="solid"||th.style.borderBottomStyle!=="solid")throw Error("Table structure or rules lost");
+if(cells[0].style.textAlign!=="left"||cells[0].querySelector("span").style.fontStyle!=="italic")throw Error("Table alignment or italic lost");
+if(cells[1].style.textAlign!=="right"||!cells[1].style.backgroundColor||!cells[1].style.color||cells[1].querySelector("span").style.fontWeight!=="bold")throw Error("Table emphasis or color lost");
+if(cells[1].style.position||cells[1].style.backgroundImage)throw Error("Unsafe style copied");
+document.getElementById("result").textContent+=" Table formatting checks passed.";

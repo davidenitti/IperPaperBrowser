@@ -51,7 +51,7 @@ const IperPaperPaper=(()=>{
    return list.length===1?list[0]:null;
   }};
  }
- const htmlTags=new Set("div span p br figure figcaption img table caption thead tbody tfoot tr td th b strong i em sup sub ol ul li dl dt dd code pre blockquote".split(" "));
+ const htmlTags=new Set("div span p br figure figcaption img table caption colgroup col thead tbody tfoot tr td th b strong i em sup sub ol ul li dl dt dd code pre blockquote".split(" "));
  const mathTags=new Set("math mrow mi mn mo mtext ms mspace mfrac msqrt mroot mstyle merror mpadded mphantom mfenced menclose msub msup msubsup munder mover munderover mmultiscripts mprescripts none mtable mtr mlabeledtr mtd maligngroup malignmark semantics".split(" "));
  const mathAttrs=new Set("display mathvariant mathsize stretchy symmetric fence separator form accent accentunder largeop movablelimits lspace rspace minsize maxsize linethickness numalign denomalign bevelled notation width height depth voffset lquote rquote open close separators rowalign columnalign rowspacing columnspacing rowlines columnlines frame framespacing rowspan columnspan scriptlevel displaystyle".split(" "));
  const forbidden=new Set("script style iframe object embed link meta base form input button textarea select audio video source picture svg annotation annotation-xml noscript template".split(" "));
@@ -87,6 +87,61 @@ const IperPaperPaper=(()=>{
   if(!out||!out.querySelector("path,rect,circle,ellipse,line,polyline,polygon,text,use"))return null;
   out.setAttribute("role","img");return out;
  }
+ // Preserve only known, non-executable LaTeXML formatting in table previews.
+ // Never copy raw class/style attributes or external stylesheet references.
+ function tableFormatting(source,out){
+  const rules={};
+  const apply=(name,value)=>{rules[name]=value;};
+  for(const name of (source.getAttribute("class")||"").split(/\s+/)){
+   const font=name.match(/^ltx_font_(bold|medium|upright|italic|slanted|smallcaps|serif|sansserif|typewriter)$/);
+   if(font){
+    switch(font[1]){
+     case "bold":apply("font-weight","bold");break;
+     case "medium":apply("font-weight","normal");break;
+     case "upright":apply("font-style","normal");break;
+     case "italic":case "slanted":apply("font-style","italic");break;
+     case "smallcaps":apply("font-variant","small-caps");break;
+     case "serif":apply("font-family","serif");break;
+     case "sansserif":apply("font-family","sans-serif");break;
+     case "typewriter":apply("font-family","monospace");break;
+    }
+   }
+   const align=name.match(/^ltx_align_(left|right|center|justify|top|bottom|middle|baseline)$/);
+   if(align)apply(/^(left|right|center|justify)$/.test(align[1])?"text-align":"vertical-align",align[1]);
+   if(name==="ltx_centering")apply("text-align","center");
+   if(name==="ltx_tag_table")apply("font-weight","bold");
+   if(/^ltx_border_[trbl]+$/.test(name)){
+    const edges=name.slice("ltx_border_".length);
+    for(const [letter,side] of [["t","top"],["r","right"],["b","bottom"],["l","left"]]){
+     if(edges.includes(letter))apply("border-"+side,edges.includes(letter+letter)?"3px double currentColor":"1px solid currentColor");
+    }
+   }
+  }
+  // CSSOM parses declarations on the inert source; copy only validated values.
+  const allowed={
+   "text-align":/^(left|right|center|justify|start|end)$/,
+   "vertical-align":/^(top|bottom|middle|baseline|sub|super)$/,
+   "font-weight":/^(normal|bold|[1-9]00)$/,
+   "font-style":/^(normal|italic|oblique)$/,
+   "font-variant":/^(normal|small-caps)$/,
+   "text-decoration-line":/^(none|underline|line-through|overline)$/,
+   "color":/^(?:#[0-9a-f]{3,8}|[a-z]{3,24}|rgba?\([\d.,% /\s]+\)|hsla?\([\d.,% /\s-]+\))$/i,
+   "background-color":/^(?:#[0-9a-f]{3,8}|[a-z]{3,24}|rgba?\([\d.,% /\s]+\)|hsla?\([\d.,% /\s-]+\))$/i
+  };
+  for(const [name,pattern] of Object.entries(allowed)){
+   const value=source.style?.getPropertyValue(name)?.trim();
+   if(value&&pattern.test(value)&&! /^(inherit|initial|unset|revert|revert-layer)$/i.test(value))apply(name,value);
+  }
+  for(const side of ["top","right","bottom","left"]){
+   const style=source.style?.getPropertyValue("border-"+side+"-style");
+   if(/^(solid|double|dashed|dotted|none)$/.test(style||"")){
+    const width=source.style?.getPropertyValue("border-"+side+"-width")||"1px";
+    const color=source.style?.getPropertyValue("border-"+side+"-color")||"currentColor";
+    if(/^(?:[0-4](?:\.\d+)?px|thin|medium|thick)$/.test(width)&&allowed.color.test(color))apply("border-"+side,width+" "+style+" "+color);
+   }
+  }
+  for(const [name,value] of Object.entries(rules))out.style.setProperty(name,value);
+ }
  function preview(source,base,kind="",useKaTeX=false){
   const fragment=document.createDocumentFragment();let budget=12000;
   function clone(node,parent){
@@ -108,9 +163,10 @@ const IperPaperPaper=(()=>{
     if(!src){parent.append(document.createTextNode("[Image unavailable]"));return;}
     out.referrerPolicy="no-referrer";out.alt=node.getAttribute("alt")||"Paper figure";out.loading="eager";out.src=src;
     out.addEventListener("error",()=>out.replaceWith(document.createTextNode("[Image unavailable — open arXiv source]")),{once:true});
-   }else if(tag==="td"||tag==="th"){
-    for(const a of ["rowspan","colspan"]){const n=Number(node.getAttribute(a));if(Number.isInteger(n)&&n>0&&n<=100)out.setAttribute(a,String(n));}
+   }else if(tag==="td"||tag==="th"||tag==="col"||tag==="colgroup"){
+    for(const a of (tag==="col"||tag==="colgroup"?["span"]:["rowspan","colspan"])){const n=Number(node.getAttribute(a));if(Number.isInteger(n)&&n>0&&n<=100)out.setAttribute(a,String(n));}
    }
+   if(kind==="table"&&!math)tableFormatting(node,out);
    parent.append(out);for(const child of node.childNodes)clone(child,out);
   }
   if(source.localName==="tr"){

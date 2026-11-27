@@ -16,7 +16,8 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  const header=document.createElement("header"),body=document.createElement("div");
  body.className="body";card.append(header,body);const mathStyle=document.createElement("style");
  mathStyle.textContent=IP_KATEX_CSS+"\n.body[data-kind=equation] table{font-size:14px}.body .katex-display{margin:.2em 0}.body .katex .katex-html{overflow-wrap:normal}.body .katex .katex-mathml math{margin:0}";
- shadow.append(style,mathStyle,card);document.documentElement.append(host);
+ const tableStyle=document.createElement("style");tableStyle.textContent=".card:has(.body[data-kind=table]){max-width:min(900px,calc(100vw - 24px));max-height:calc(100vh - 24px)}\n.card:has(.body[data-kind=table]) header{position:sticky;top:-12px;background:light-dark(#fff,#202124);z-index:1}\n.body[data-kind=table]{font-family:\"Times New Roman\",serif;font-size:13px;line-height:1.35}\n.body[data-kind=table] figure{margin:0}\n.body[data-kind=table] table{margin:7px auto 2px;border-collapse:collapse;font:inherit;width:max-content;max-width:none}\n.body[data-kind=table] td,.body[data-kind=table] th{border:0;padding:2px 6px;font-weight:normal;text-align:center;vertical-align:middle;white-space:nowrap}\n.body[data-kind=table] td:first-child,.body[data-kind=table] th:first-child{text-align:left}\n.body[data-kind=table] figcaption,.body[data-kind=table] caption{font:inherit;text-align:left;white-space:normal;margin:3px 0 6px}\n.body[data-kind=table] caption{caption-side:top}\n";
+ shadow.append(style,mathStyle,tableStyle,card);document.documentElement.append(host);
  let current=null,serial=0,showTimer,hideTimer,raf=0,mouse=null,route=location.href,enabled=true;
  const cache=new Map();
  chrome.storage.local.get({enabled:true},v=>{if(!chrome.runtime.lastError){enabled=v.enabled!==false;if(!enabled)close();}});

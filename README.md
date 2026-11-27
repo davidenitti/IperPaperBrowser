@@ -2,7 +2,7 @@
 
 Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables and equations to see previews without leaving the paper. Citations are intentionally left to alphaXiv's existing hover cards; the extension does not create citation tooltips.
 
-## Status — 0.1.9 experimental
+## Status — 0.1.10 experimental
 
 One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. Equation previews prefer locally bundled KaTeX 0.19.1 with its TeX fonts; if TeX metadata is missing, unsupported, or the fonts fail to load, the original MathML rendering is retained. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory. Tooltips omit the arXiv HTML source link and revision-status footer for a cleaner reading experience. Preview artwork is decoded before the tooltip is revealed, avoiding intermediate loading cards and image-driven layout shifts. The first hover may take longer on a slow connection; failed image loads time out after eight seconds and can fall back to a rendered PDF crop.
 
@@ -38,6 +38,8 @@ If the repository is private, sign in with an authorized GitHub account. No depe
 Both browsers load the same files. The manifest declares a Chrome service worker and a Firefox background script using the same JavaScript. No store listing is available yet.
 
 ## Try it on alphaXiv
+
+Table regression: [DINOv3](https://www.alphaxiv.org/pdf/2508.10104), Table 6 (video classification). Table previews preserve supported LaTeXML alignment, cell spans, border rules, font emphasis and inline colors instead of using a generic grid. The original source stylesheets are not injected. Table typography and layout remain a reconstruction, not an exact PDF crop; conversion may omit original styling.
 
 Equation regression: [2611.14383](https://www.alphaxiv.org/pdf/2611.14383), page 4, Equation 2 and Equation 3. Numbered rows within an equation group are indexed individually. Small native numeric labels matching an active IperPaper preview are suppressed when identifiable; citation cards remain untouched. This regression still needs live verification.
 
