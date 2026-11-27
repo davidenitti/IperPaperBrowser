@@ -224,3 +224,9 @@ for(const [text,href,context,labels,allow,expected] of metadataCases)test('link 
 
 const numericMetadataCases=[["","#equation.3","",["3"],false,"equation:3"],["?","#page=4","Equation 3",["3"],false,"equation:3"],["","#page=4","Equation 3",["3"],false,"equation:3"],["","#page=49","Vo et al., 2024",["2024"],false,null],["3","#section.3","Equation 3",["3"],false,null],["2","#equation.2","",["2"],false,"equation:2"],["3","#cite.X","Equation 3",["3"],false,null]];
 for(const [t,h,c,l,a,e] of numericMetadataCases)test('numeric metadata '+JSON.stringify([t,h,c,l]),()=>assert.equal(C.resolveLink(t,h,c,l,a),e));
+
+test("same-paper versioned asset",()=>assert.equal(C.safeAsset("/html/2611.22962v1/figures/x.png","https://arxiv.org/html/2611.22962/"),"https://arxiv.org/html/2611.22962v1/figures/x.png"));
+test("reject conflicting asset revision",()=>assert.equal(C.safeAsset("/html/2611.22962v2/x.png","https://arxiv.org/html/2611.22962v1/"),null));
+test("arXiv citation PDF route",()=>assert.equal(C.paperLink("https://arxiv.org/abs/2508.10104"),"https://www.alphaxiv.org/pdf/2508.10104"));
+test("citation key from bracket context",()=>assert.deepEqual(C.citationKeys("25","#page=20","image pairs [25]"),["num:25"]));
+test("figure never intercepted as citation",()=>assert.deepEqual(C.citationKeys("10","#figure.10","Fig. 10"),[]));

@@ -1,4 +1,5 @@
 "use strict";
+if(typeof IperPaperCore==="undefined"&&typeof importScripts==="function")importScripts("core.js");
 const ID=/^(?:\d{4}\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(?:v[1-9]\d*)?$/i;
 const cache=new Map(),pending=new Map();
 async function load(id){
@@ -26,14 +27,41 @@ async function load(id){
  pending.set(id,job);
  try{return await job;}finally{pending.delete(id);}
 }
+const imageCache=new Map(),imagePending=new Map();
+async function loadImage(raw,id){
+ const source="https://arxiv.org/html/"+id+"/",url=IperPaperCore.safeAsset(raw,source);
+ if(!url)throw Error("Invalid image URL.");
+ if(imageCache.has(url))return imageCache.get(url);
+ if(imagePending.has(url))return imagePending.get(url);
+ const job=(async()=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
+  try{
+   const r=await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",signal:controller.signal});
+   if(!r.ok||!IperPaperCore.safeAsset(r.url,source))throw Error("Image unavailable.");
+   const mime=(r.headers.get("content-type")||"").split(";")[0].toLowerCase().trim();
+   if(!/^image\/(?:png|jpeg|gif|webp|avif)$/.test(mime))throw Error("Unsupported image response.");
+   const reader=r.body.getReader(),chunks=[];let size=0;
+   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8*1024*1024){await reader.cancel();throw Error("Image exceeds size limit.");}chunks.push(value);}}finally{reader.releaseLock();}
+   let binary="";for(const chunk of chunks)for(let i=0;i<chunk.length;i+=8192)binary+=String.fromCharCode(...chunk.subarray(i,i+8192));
+   const data="data:"+mime+";base64,"+btoa(binary);
+   if(imageCache.size>=8)imageCache.delete(imageCache.keys().next().value);
+   imageCache.set(url,data);return data;
+  }finally{clearTimeout(timer);}
+ })();
+ imagePending.set(url,job);try{return await job;}finally{imagePending.delete(url);}
+}
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
- if(message?.type!=="iperpaper:get-html")return false;
+ if(!["iperpaper:get-html","iperpaper:get-image"].includes(message?.type))return false;
  let url;try{url=new URL(sender.url);}catch{reply({error:"Invalid sender."});return false;}
  const current=url.pathname.replace(/^\/pdf\//,"").replace(/\/$/,"");
  if(url.protocol!=="https:"||!["www.alphaxiv.org","alphaxiv.org"].includes(url.hostname)||
     !url.pathname.startsWith("/pdf/")||!ID.test(current)||typeof message.id!=="string"||!ID.test(message.id)||
     current.replace(/v\d+$/,"")!==message.id.replace(/v\d+$/,"")||(/v\d+$/.test(current)&&current!==message.id)){
   reply({error:"Invalid paper request."});return false;
+ }
+ if(message.type==="iperpaper:get-image"){
+  if(typeof message.url!=="string"){reply({error:"Invalid image request."});return false;}
+  loadImage(message.url,message.id).then(data=>reply({data}),e=>reply({error:e.message||"Image unavailable."}));return true;
  }
  load(message.id).then(value=>reply(value),e=>reply({error:e.message||"Unable to load arXiv HTML."}));return true;
 });

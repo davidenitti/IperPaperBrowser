@@ -87,8 +87,51 @@ const IperPaperCore=(function createCore(){
   return matches.size===1?[...matches][0]:paper;
  }
  function safeAsset(raw,source){
-  try{const u=new URL(raw,source),b=new URL(source);return u.origin==="https://arxiv.org"&&!u.username&&!u.password&&u.pathname.startsWith(b.pathname.replace(/\/$/,"")+"/")&&/\.(png|jpe?g|gif|webp|svg)$/i.test(u.pathname)?u.href:null;}catch{return null;}
+  if(typeof raw!=="string"||!raw.trim())return null;
+  try{
+   const u=new URL(raw,source),b=new URL(source);
+   if(u.origin!=="https://arxiv.org"||b.origin!==u.origin||u.username||u.password||!/\.(png|jpe?g|gif|webp|svg|avif)$/i.test(u.pathname))return null;
+   const sourceId=b.pathname.replace(/^\/html\//,"").replace(/\/$/,"");
+   const parts=u.pathname.match(/^\/html\/((?:\d{4}\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(?:v[1-9]\d*)?)\/(.+)$/i);
+   if(!id.test(sourceId)||!parts||base(parts[1])!==base(sourceId))return null;
+   if(versioned(sourceId)&&versioned(parts[1])&&parts[1]!==sourceId)return null;
+   if(/%(?:2f|5c|2e)/i.test(parts[2]))return null;
+   if(versioned(sourceId)&&!versioned(parts[1]))u.pathname="/html/"+sourceId+"/"+parts[2];
+   u.hash="";return u.href;
+  }catch{return null;}
  }
- return {norm,id,base,versioned,key,typed,label,ref,resolveLink,paperId,assetVersion,safeAsset};
+ function citationLabel(raw){return norm(raw).toLowerCase().replace(/[()[\],.]/g,"").replace(/\s+/g," ").trim();}
+ function citationKeys(text,href="",context="",labels=[]){
+  let dest=String(href);try{dest=decodeURIComponent(dest);}catch{}
+  const fragment=dest.replace(/^.*#/,""),keys=[];
+  const named=fragment.match(/^(?:cite|citation|bib|bibitem)[.:-](.+)$/i);
+  if(/^(?:figure|fig|table|tab|equation|eq|section|subsection|chapter|appendix)[.:-]/i.test(fragment))return [];
+  if(named)keys.push("id:"+norm(named[1]).toLowerCase());
+  for(const raw of [norm(text),...labels.map(norm)]){
+   const bracket=raw.match(/^\[(\d+)\]$/),bare=raw.match(/^\d+$/);
+   if(bracket)keys.push("num:"+bracket[1]);
+   else if(bare){
+    const bracketContext=new RegExp("\\[[^\\]]*\\b"+raw+"\\b[^\\]]*\\]").test(norm(context));
+    if((named||bracketContext)&&!ref(raw,href,context))keys.push("num:"+raw);
+   }
+   if(/^[A-Za-z].*\b(?:19|20)\d{2}[a-z]?\)?$/i.test(raw)&&!/^(?:figure|fig|table|tab|equation|eq|section|sec|appendix)\b/i.test(raw))keys.push("label:"+citationLabel(raw));
+  }
+  return [...new Set(keys)];
+ }
+ function paperLink(raw,source="https://www.alphaxiv.org/"){
+  if(typeof raw!=="string"||!raw.trim())return null;
+  try{
+   const u=new URL(raw,source);if(u.protocol!=="https:"||u.username||u.password)return null;
+   if(["arxiv.org","www.arxiv.org","export.arxiv.org","alphaxiv.org","www.alphaxiv.org"].includes(u.hostname)){
+    const m=u.pathname.match(/^\/(?:abs|pdf|html|overview)\/(.+?)\/?$/);
+    const candidate=m?.[1]?.replace(/\.pdf$/i,"");
+    if(candidate&&id.test(candidate))return "https://www.alphaxiv.org/pdf/"+candidate;
+   }
+   if(u.hostname==="doi.org"&&/^\/10\.\d{4,9}\/\S+$/i.test(u.pathname))return u.href;
+   if(["openaccess.thecvf.com","proceedings.mlr.press","proceedings.neurips.cc","papers.nips.cc","aclanthology.org","openreview.net"].includes(u.hostname)&&u.pathname!=="/")return u.href;
+   return null;
+  }catch{return null;}
+ }
+ return {norm,id,base,versioned,key,typed,label,ref,resolveLink,paperId,assetVersion,safeAsset,citationKeys,citationLabel,paperLink};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperCore;

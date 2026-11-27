@@ -44,7 +44,40 @@ const IperPaperPaper=(()=>{
    if(typed&&typed.startsWith(kind+":"))add(typed,el);
    else if(n&&!typed)add(C.key(kind,n),el);
   }
-  return {url,count:refs.size,resolve(k){
+  // Bibliography destinations are indexed for clicks only; no citation tooltip.
+  const citations=new Map(),bibliography=new Map();
+  function addCitation(k,url){if(!k||!url)return;const set=citations.get(k)||new Set();set.add(url);citations.set(k,set);}
+  for(const item of doc.querySelectorAll(".ltx_bibitem")){
+   const direct=[...item.querySelectorAll("a[href]")].map(a=>C.paperLink(a.getAttribute("href"),url)).filter(Boolean);
+   const arxivText=[...C.norm(item.textContent).matchAll(/\barXiv\s*:\s*((?:\d{4}\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(?:v[1-9]\d*)?)/gi)].map(m=>C.paperLink("https://arxiv.org/abs/"+m[1])).filter(Boolean);
+   const links=[...new Set([...direct,...arxivText])],preferred=links.filter(x=>x.startsWith("https://www.alphaxiv.org/pdf/")),usable=preferred.length?preferred:links;
+   if(usable.length!==1)continue;
+   const destination=usable[0];bibliography.set(item,destination);
+   if(item.id){
+    addCitation("id:"+item.id.toLowerCase(),destination);
+    addCitation("id:"+item.id.replace(/^(?:bib|bibitem|cite|citation)[.:-]/i,"").toLowerCase(),destination);
+   }
+   for(const tag of item.querySelectorAll(".ltx_tag_bibitem,.ltx_bibtag")){
+    const m=C.norm(tag.textContent).match(/^\[?(\d+)\]?\.?$/);
+    if(m)addCitation("num:"+m[1],destination);
+   }
+  }
+  for(const a of doc.querySelectorAll("a[href^='#']")){
+   let id;try{id=decodeURIComponent(a.getAttribute("href").slice(1));}catch{continue;}
+   const item=doc.getElementById(id)?.closest(".ltx_bibitem"),destination=bibliography.get(item);
+   if(!destination)continue;
+   addCitation("id:"+id.toLowerCase(),destination);
+   addCitation("id:"+id.replace(/^(?:bib|bibitem|cite|citation)[.:-]/i,"").toLowerCase(),destination);
+   const t=C.norm(a.textContent),m=t.match(/^\[?(\d+)\]?$/);
+   if(m)addCitation("num:"+m[1],destination);
+   else if(/^[A-Za-z].*\b(?:19|20)\d{2}[a-z]?\)?$/i.test(t))addCitation("label:"+C.citationLabel(t),destination);
+  }
+  function citation(keys){
+   const matches=new Set();
+   for(const k of keys)for(const destination of citations.get(k)||[])matches.add(destination);
+   return matches.size===1?[...matches][0]:null;
+  }
+  return {url,count:refs.size,citationCount:citations.size,citation,resolve(k){
    // Explicit numbered targets take precedence over inferred reference links.
    let list=explicitEquations.get(k)||refs.get(k)||[];
    list=list.filter(el=>!list.some(other=>other!==el&&el.contains(other)));
@@ -54,7 +87,7 @@ const IperPaperPaper=(()=>{
  const htmlTags=new Set("div span p br figure figcaption img table caption colgroup col thead tbody tfoot tr td th b strong i em sup sub ol ul li dl dt dd code pre blockquote".split(" "));
  const mathTags=new Set("math mrow mi mn mo mtext ms mspace mfrac msqrt mroot mstyle merror mpadded mphantom mfenced menclose msub msup msubsup munder mover munderover mmultiscripts mprescripts none mtable mtr mlabeledtr mtd maligngroup malignmark semantics".split(" "));
  const mathAttrs=new Set("display mathvariant mathsize stretchy symmetric fence separator form accent accentunder largeop movablelimits lspace rspace minsize maxsize linethickness numalign denomalign bevelled notation width height depth voffset lquote rquote open close separators rowalign columnalign rowspacing columnspacing rowlines columnlines frame framespacing rowspan columnspan scriptlevel displaystyle".split(" "));
- const forbidden=new Set("script style iframe object embed link meta base form input button textarea select audio video source picture svg annotation annotation-xml noscript template".split(" "));
+ const forbidden=new Set("script style iframe object embed link meta base form input button textarea select audio video source svg annotation annotation-xml noscript template".split(" "));
  const mathNS="http://www.w3.org/1998/Math/MathML",svgNS="http://www.w3.org/2000/svg";
  const svgTags=new Set("svg g path rect circle ellipse line polyline polygon text tspan defs clipPath mask linearGradient radialGradient stop symbol use pattern title desc".split(" "));
  const svgAttrs=new Set("viewBox width height x y x1 y1 x2 y2 cx cy r rx ry d points transform fill stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit opacity fill-opacity stroke-opacity fill-rule clip-rule clip-path mask font-family font-size font-weight font-style text-anchor dominant-baseline dx dy rotate preserveAspectRatio gradientUnits gradientTransform offset stop-color stop-opacity fx fy spreadMethod patternUnits patternContentUnits patternTransform clipPathUnits maskUnits maskContentUnits id href".split(" "));
@@ -186,10 +219,13 @@ const IperPaperPaper=(()=>{
     for(const a of node.attributes)if(mathAttrs.has(a.name))out.setAttribute(a.name,a.value.slice(0,300));
     if(tag==="math"&&!node.children.length&&node.getAttribute("alttext"))out.textContent=node.getAttribute("alttext");
    }else if(tag==="img"){
-    const src=C.safeAsset(node.getAttribute("src"),base);
-    if(!src){parent.append(document.createTextNode("[Image unavailable]"));return;}
-    out.referrerPolicy="no-referrer";out.alt=node.getAttribute("alt")||"Paper figure";out.loading="eager";out.src=src;
-    out.addEventListener("error",()=>out.replaceWith(document.createTextNode("[Image unavailable — open arXiv source]")),{once:true});
+    const raw=[node.getAttribute("src"),node.getAttribute("data-src"),node.getAttribute("data-original"),...(node.getAttribute("srcset")||"").split(",").map(s=>s.trim().split(/\s+/)[0])];
+    const picture=node.closest("picture");
+    if(picture)for(const candidate of picture.querySelectorAll("source[srcset]"))raw.push(...candidate.getAttribute("srcset").split(",").map(s=>s.trim().split(/\s+/)[0]));
+    const urls=[...new Set(raw.map(x=>C.safeAsset(x,base)).filter(Boolean))];
+    if(!urls.length){const missing=document.createElement("span");missing.className="ip-missing-artwork";missing.textContent="[Image unavailable]";parent.append(missing);return;}
+    out.referrerPolicy="no-referrer";out.alt=node.getAttribute("alt")||"Paper figure";out.loading="eager";out.src=urls[0];
+    out.dataset.ipAssets=JSON.stringify(urls);
    }else if(tag==="td"||tag==="th"||tag==="col"||tag==="colgroup"){
     for(const a of (tag==="col"||tag==="colgroup"?["span"]:["rowspan","colspan"])){const n=Number(node.getAttribute(a)||node.getAttribute("aria-"+a)||node.getAttribute("data-"+a));if(Number.isInteger(n)&&n>0&&n<=100)out.setAttribute(a,String(n));}
    }
@@ -228,18 +264,33 @@ const IperPaperPaper=(()=>{
   const exact=matches.find(el=>C.typed(el.textContent)===key);
   return C.norm(exact?.textContent||matches[0]?.textContent||"");
  }
- async function prepareArtwork(fragment,timeoutMs=8000){
-  const images=[...fragment.querySelectorAll("img")];
-  const pending=new Set(images),failed=new Set();let timer;
+ async function prepareArtwork(fragment,timeoutMs=12000,fetchAsset=null){
+  const images=[...fragment.querySelectorAll("img")],pending=new Set(images),failed=new Set();
+  let timer,expired=false;
+  async function decode(img){try{await img.decode();return !!(img.naturalWidth&&img.naturalHeight);}catch{return false;}}
   const wait=Promise.all(images.map(async img=>{
-   try{await img.decode();if(!img.naturalWidth||!img.naturalHeight)failed.add(img);}
-   catch{failed.add(img);}finally{pending.delete(img);}
+   try{
+    let ok=await decode(img);
+    const urls=JSON.parse(img.dataset.ipAssets||"[]");
+    for(const url of urls.slice(0,4)){
+     if(ok||expired)break;
+     if(img.src!==url){img.src=url;ok=await decode(img);}
+     if(!ok&&!expired&&fetchAsset){
+      try{
+       const data=await fetchAsset(url);
+       if(!expired&&/^data:image\/(?:png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/.test(data||"")){img.src=data;ok=await decode(img);}
+      }catch{}
+     }
+    }
+    if(!ok)failed.add(img);
+   }finally{pending.delete(img);}
   }));
   try{
    await Promise.race([wait,new Promise(resolve=>{timer=setTimeout(resolve,timeoutMs);})]);
+   expired=true;
    for(const img of pending)failed.add(img);
-   for(const img of failed)if(img.parentNode)img.replaceWith(document.createTextNode("[Image unavailable]"));
-   return {complete:failed.size===0,images:images.length,failed:failed.size};
+   for(const img of failed)if(img.parentNode){const missing=document.createElement("span");missing.className="ip-missing-artwork";missing.textContent="[Image unavailable]";img.replaceWith(missing);}
+   return {complete:failed.size===0&&!fragment.querySelector(".ip-missing-artwork"),images:images.length,failed:failed.size};
   }finally{clearTimeout(timer);}
  }
  return {parse,preview,mainCaption,prepareArtwork};

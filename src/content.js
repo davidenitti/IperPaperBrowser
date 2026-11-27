@@ -20,7 +20,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  tableStyle.textContent+=" .body[data-kind=table]{min-width:0;width:auto;max-width:100%;overflow-x:auto;overflow-y:visible}\n.body[data-kind=table] table{display:table!important}\n.body[data-kind=table] thead{display:table-header-group!important}\n.body[data-kind=table] tbody{display:table-row-group!important}\n.body[data-kind=table] tfoot{display:table-footer-group!important}\n.body[data-kind=table] tr{display:table-row!important}\n.body[data-kind=table] td,.body[data-kind=table] th{display:table-cell!important}\n.body[data-kind=table] caption{display:table-caption!important}\n";
  shadow.append(style,mathStyle,tableStyle,card);document.documentElement.append(host);
  let current=null,serial=0,showTimer,hideTimer,raf=0,mouse=null,route=location.href,enabled=true;
- const cache=new Map();
+ const cache=new Map(),resolved=new Map();
  chrome.storage.local.get({enabled:true},v=>{if(!chrome.runtime.lastError){enabled=v.enabled!==false;if(!enabled)close();}});
  chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes.enabled){enabled=changes.enabled.newValue!==false;if(!enabled)close();}});
  function versionedId(){
@@ -33,13 +33,21 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    chrome.runtime.sendMessage({type:"iperpaper:get-html",id},r=>{
     if(chrome.runtime.lastError){reject(Error(chrome.runtime.lastError.message));return;}
     if(!r||r.error){reject(Error(r?.error||"arXiv HTML unavailable."));return;}
-    try{const index=P.parse(r.html,r.url);if(!index.count)throw Error("No structured reference targets found.");resolve(index);}catch(e){reject(e);}
+    try{const index=P.parse(r.html,r.url);if(!index.count&&!index.citationCount)throw Error("No structured reference targets found.");resolved.set(id,index);if(resolved.size>3)resolved.delete(resolved.keys().next().value);resolve(index);}catch(e){reject(e);}
    });
   });
   cache.set(id,promise);if(cache.size>3)cache.delete(cache.keys().next().value);
   promise.catch(()=>{if(cache.get(id)===promise)cache.delete(id);});return promise;
  }
  const overlap=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+ function fetchAsset(url,id){
+  return new Promise((resolve,reject)=>chrome.runtime.sendMessage({type:"iperpaper:get-image",url,id},r=>{
+   if(chrome.runtime.lastError||!r?.data)reject(Error(r?.error||"Image unavailable"));else resolve(r.data);
+  }));
+ }
+ function prefetchPaper(){
+  const id=versionedId();if(enabled&&id)loadPaper(id).catch(()=>{});
+ }
  function textFor(link){
   const direct=C.norm(link.textContent);if(direct&&C.typed(direct))return {text:direct,context:direct};
   const page=link.closest(PAGE),rect=link.getBoundingClientRect();
@@ -178,11 +186,13 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   if(!current||!current.isConnected||host.style.display==="none")return;
   const r=current.getBoundingClientRect();
   const viewportWidth=document.documentElement.clientWidth,viewportHeight=document.documentElement.clientHeight;
+  const below=viewportHeight-r.bottom-20,above=r.top-20;
+  card.style.maxHeight=Math.max(40,Math.max(below,above))+"px";
   host.style.maxWidth=Math.max(1,viewportWidth-24)+"px";
   card.style.maxWidth=Math.min(body.dataset.kind==="table"?900:body.dataset.kind==="figure"?620:660,Math.max(1,viewportWidth-24))+"px";
   const b=card.getBoundingClientRect();
   const left=Math.max(10,Math.min(r.left,viewportWidth-b.width-10));let top=r.bottom+8;
-  if(top+b.height>viewportHeight-10&&r.top-b.height-8>=10)top=r.top-b.height-8;
+  if(top+b.height>viewportHeight-10&&above>below)top=r.top-b.height-8;
   else top=Math.max(10,Math.min(top,viewportHeight-b.height-10));
   host.style.left=left+"px";host.style.top=top+"px";
  }
@@ -200,7 +210,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
     const useKaTeX=kind==="equation"&&await IperPaperMath.ready();
     if(!active())return;
     fragment=P.preview(target,index.url,kind,useKaTeX);
-    const artwork=await P.prepareArtwork(fragment);
+    const artwork=await P.prepareArtwork(fragment,12000,url=>fetchAsset(url,id));
     if(!active())return;
     if(kind==="figure"&&(!artwork.complete||!fragment.querySelector("img,svg"))){
      const crop=PDF.figure(key);
@@ -220,6 +230,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    }else if(!error){
     const note=document.createElement("p");note.className="ip-figure-warning";
     note.textContent="Figure artwork unavailable. Open the original reference to display the figure, then return and retry.";
+    for(const missing of fragment.querySelectorAll(".ip-missing-artwork"))missing.remove();
     fragment.prepend(note);
    }
   }
@@ -248,7 +259,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   if(e.pointerType==="touch")return;
   mouse={x:e.clientX,y:e.clientY,inside:e.composedPath().includes(host)};
   if(raf)return;
-  raf=requestAnimationFrame(()=>{raf=0;if(route!==location.href){route=location.href;close();}
+  raf=requestAnimationFrame(()=>{raf=0;if(route!==location.href){route=location.href;close();prefetchPaper();}
    if(mouse.inside){cancelClose();return;}activate(linkAt(mouse.x,mouse.y));
   });
  },{passive:true});
@@ -262,8 +273,51 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  document.addEventListener("focusin",e=>{if(e.composedPath().includes(host))return;const link=canonical(e.target);if(link)activate(link);else delayClose();});
  document.addEventListener("focusout",delayClose);
  document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
- document.addEventListener("click",e=>{if(!e.composedPath().includes(host)&&current)close();},{capture:true});
+ function nativeCitationDestination(link){
+  const r=link.getBoundingClientRect(),roots=new Set();
+  for(const el of [link,link.closest(".linkAnnotation,[data-annotation-id]")]){
+   if(!el)continue;
+   for(const name of ["aria-describedby","aria-controls"])for(const id of (el.getAttribute(name)||"").split(/\s+/)){
+    const root=id&&document.getElementById(id);if(root)roots.add(root);
+   }
+  }
+  if(!roots.size)for(const root of document.querySelectorAll('[role="tooltip"],[data-radix-popper-content-wrapper]')){
+   if(root.contains(host)||root.closest(".page"))continue;
+   const box=root.getBoundingClientRect();
+   if(box.width<80||box.height<50||box.right<r.left-80||box.left>r.right+80||box.bottom<r.top-120||box.top>r.bottom+120||getComputedStyle(root).visibility==="hidden")continue;
+   roots.add(root);
+  }
+  const destinations=new Set();
+  for(const root of roots)for(const a of root.querySelectorAll("a[href]")){
+   const url=C.paperLink(a.getAttribute("href"),location.href);
+   if(url&&C.paperId(url)&&C.base(C.paperId(url))!==C.base(C.paperId(location.href)))destinations.add(url);
+  }
+  return destinations.size===1?[...destinations][0]:null;
+ }
+ function onCitationClick(e){
+  if(e.composedPath().includes(host))return;
+  if(current)close();
+  if(!enabled||e.defaultPrevented||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  // Actual annotation target only: never hijack the native hover-card link.
+  const link=canonical(e.target);
+  if(!link)return;
+  const href=internal(link);
+  if(href===null)return;
+  const {text,context}=textFor(link),labels=metadata(link);
+  if(C.resolveLink(text,href,context,labels,true))return;
+  const keys=C.citationKeys(text,href,context,labels);
+  if(!keys.length)return;
+  const id=versionedId(),index=id&&resolved.get(id);
+  const fromIndex=index?.citation(keys)||null,fromCard=nativeCitationDestination(link);
+  if(fromIndex&&fromCard&&fromIndex!==fromCard)return;
+  const destination=fromCard||fromIndex;
+  if(!destination)return; // unresolved citations keep alphaXiv's own behavior
+  e.preventDefault();e.stopImmediatePropagation();
+  location.assign(destination);
+ }
+ document.addEventListener("click",onCitationClick,{capture:true});
  document.addEventListener("scroll",e=>{if(!e.composedPath().includes(host)&&current)close();},{capture:true,passive:true});
  window.addEventListener("resize",close);window.addEventListener("popstate",close);
- setInterval(()=>{if(route!==location.href){route=location.href;close();}else if(current&&!current.isConnected)close();},500);
+ prefetchPaper();
+ setInterval(()=>{if(route!==location.href){route=location.href;close();prefetchPaper();}else if(current&&!current.isConnected)close();},500);
 })();

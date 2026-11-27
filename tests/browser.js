@@ -90,3 +90,12 @@ document.getElementById("preview").append(classPreview);
 if(getComputedStyle(semantic.rows[1]).display!=="table-row"||getComputedStyle(semantic.rows[1].cells[0]).display!=="table-cell")throw Error("Table display roles broken");
 if(semantic.rows[2].getBoundingClientRect().top<=semantic.rows[1].getBoundingClientRect().top)throw Error("Table rows overlap");
 document.getElementById("result").textContent+=" Table layout checks passed.";
+
+const citeFixture='<div class="ltx_bibitem" id="bib.example"><span class="ltx_tag_bibitem">[25]</span><a href="https://arxiv.org/abs/2508.10104">arXiv</a></div><a href="#bib.example">25</a>';
+const citeParsed=IperPaperPaper.parse(citeFixture,base);
+if(citeParsed.citation(["num:25"])!=="https://www.alphaxiv.org/pdf/2508.10104")throw Error("Citation destination");
+const lazyFixture='<figure class="ltx_figure"><img data-src="/html/2304.08069v3/x1.png"><figcaption>Figure 10: lazy artwork</figcaption></figure>';
+const lazyParsed=IperPaperPaper.parse(lazyFixture,"https://arxiv.org/html/2304.08069/");
+const lazyPreview=IperPaperPaper.preview(lazyParsed.resolve("figure:10"),"https://arxiv.org/html/2304.08069/","figure");
+if(!lazyPreview.querySelector("img")?.src.endsWith("/2304.08069v3/x1.png"))throw Error("Versioned lazy asset");
+document.getElementById("result").textContent+=" Citation and image source checks passed.";
