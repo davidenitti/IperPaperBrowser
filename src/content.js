@@ -2,26 +2,16 @@
 const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none;color-scheme:light dark}\n.card{box-sizing:border-box;width:max-content;max-width:min(660px,calc(100vw - 24px));max-height:min(65vh,560px);overflow:auto;background:light-dark(#fff,#202124);color:light-dark(#17202c,#e8eaed);border:1px solid light-dark(#cbd5e1,#51545a);border-radius:10px;box-shadow:0 10px 32px #0004;padding:12px 15px;font:14px/1.5 system-ui,sans-serif;overscroll-behavior:contain}\nheader{font-weight:650;font-size:13px;border-bottom:1px solid #8885;padding-bottom:7px;margin-bottom:8px}\n.body{max-width:100%;overflow:auto;overflow-wrap:anywhere}\n.body figure{margin:0}.body img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:6px auto}\n.body figcaption{font-size:12px;margin:6px 0}.body p{margin:6px 0}\n.body table{border-collapse:collapse;font-size:12px;margin:6px 0;width:max-content}\n.body td,.body th{padding:3px 6px;border:1px solid #8885;white-space:nowrap}\n.body[data-kind=equation] td,.body[data-kind=equation] th{border:0}\n.body math{font-size:1.15em;overflow:visible}.body math[display=block]{margin:8px 0}\na{color:light-dark(#1757b1,#9ac3ff);text-decoration:underline}";
 (()=>{
  const C=IperPaperCore,P=IperPaperPaper,PDF=IperPaperPDF;
- function compactCaption(target,key){
+ function fullCaption(target,key){
   const text=P.mainCaption(target,key);if(!text)return null;
   const box=document.createElement("div");box.className="ip-main-caption";
   const caption=document.createElement("p");caption.textContent=text;caption.className="ip-caption-text";
   box.append(caption);
-  // Expansion is optional, not part of the default hover view.
-  if(text.length>160){
-   const toggle=document.createElement("button");toggle.type="button";toggle.className="ip-caption-toggle";
-   toggle.textContent="Full caption";toggle.setAttribute("aria-expanded","false");
-   toggle.addEventListener("click",()=>{
-    const expanded=box.classList.toggle("expanded");toggle.textContent=expanded?"Less":"Full caption";
-    toggle.setAttribute("aria-expanded",String(expanded));position();
-   });
-   box.append(toggle);
-  }
   return box;
  }
  const LINK=".annotationLayer a,.linkAnnotation a,[data-annotation-id] a,.annotationLayer .linkAnnotation,[data-annotation-id][role=link]",PAGE=".page,[data-page-number]";
  const host=document.createElement("div");host.id="iperpaper-browser-preview";
- const shadow=host.attachShadow({mode:"closed"}),style=document.createElement("style");style.textContent=IP_STYLE+"\n.body svg,.body canvas{display:block;max-width:100%;height:auto;margin:4px auto}.ip-pdf-fallback p{font-size:10px;opacity:.65;margin:2px 0}.ip-figure-warning{font-size:12px;font-style:italic;opacity:.8}\n.card:has(.body[data-kind=figure]){padding:9px 12px;max-width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 24px)}\n.card:has(.body[data-kind=figure]) header{padding-bottom:5px;margin-bottom:5px}\n.body[data-kind=figure] img,.body[data-kind=figure] svg,.body[data-kind=figure] canvas{display:block;max-width:100%;max-height:min(34vh,260px);width:auto;height:auto;object-fit:contain;margin:3px auto}\n.body[data-kind=figure] .ip-main-caption{margin-top:5px}\n.body[data-kind=figure] .ip-caption-text{font-size:12px;line-height:1.35;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}\n.body[data-kind=figure] .ip-main-caption.expanded .ip-caption-text{display:block;overflow:visible}\n.ip-caption-toggle{font:11px system-ui,sans-serif;color:light-dark(#1757b1,#9ac3ff);padding:2px 0;border:0;background:transparent;cursor:pointer;text-decoration:underline}\n";
+ const shadow=host.attachShadow({mode:"closed"}),style=document.createElement("style");style.textContent=IP_STYLE+"\n.body svg,.body canvas{display:block;max-width:100%;height:auto;margin:4px auto}.ip-pdf-fallback p{font-size:10px;opacity:.65;margin:2px 0}.ip-figure-warning{font-size:12px;font-style:italic;opacity:.8}\n.card:has(.body[data-kind=figure]){padding:9px 12px;max-width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 24px)}\n.card:has(.body[data-kind=figure]) header{padding-bottom:5px;margin-bottom:5px}\n.body[data-kind=figure] img,.body[data-kind=figure] svg,.body[data-kind=figure] canvas{display:block;max-width:100%;max-height:min(34vh,260px);width:auto;height:auto;object-fit:contain;margin:3px auto}\n.body[data-kind=figure] .ip-main-caption{margin-top:5px}\n.body[data-kind=figure] .ip-caption-text{font-size:12px;line-height:1.35;margin:0;display:block;overflow:visible}\n";
  const card=document.createElement("div");card.className="card";card.setAttribute("role","region");card.setAttribute("aria-label","IperPaper reference preview");
  const header=document.createElement("header"),body=document.createElement("div");
  body.className="body";card.append(header,body);shadow.append(style,card);document.documentElement.append(host);
@@ -152,7 +142,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
      const crop=PDF.figure(key);
      if(crop){
       fragment=document.createDocumentFragment();fragment.append(crop);
-      const caption=compactCaption(target,key);if(caption)fragment.append(caption);
+      const caption=fullCaption(target,key);if(caption)fragment.append(caption);
      }
     }
    }else fragment.append(document.createTextNode("No unique structured target found for this reference."));
@@ -162,7 +152,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    const crop=PDF.figure(key);
    if(crop){
     fragment=document.createDocumentFragment();fragment.append(crop);
-    const caption=compactCaption(target,key);if(caption)fragment.append(caption);
+    const caption=fullCaption(target,key);if(caption)fragment.append(caption);
    }else if(!error){
     const note=document.createElement("p");note.className="ip-figure-warning";
     note.textContent="Figure artwork unavailable. Open the original reference to display the figure, then return and retry.";

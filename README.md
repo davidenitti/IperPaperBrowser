@@ -2,7 +2,7 @@
 
 Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables and equations to see previews without leaving the paper. Citations are intentionally left to alphaXiv's existing hover cards; the extension does not create citation tooltips.
 
-## Status — 0.1.6 experimental
+## Status — 0.1.7 experimental
 
 One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory. Tooltips omit the arXiv HTML source link and revision-status footer for a cleaner reading experience. Preview artwork is decoded before the tooltip is revealed, avoiding intermediate loading cards and image-driven layout shifts. The first hover may take longer on a slow connection; failed image loads time out after eight seconds and can fall back to a rendered PDF crop.
 
@@ -39,7 +39,7 @@ Both browsers load the same files. The manifest declares a Chrome service worker
 
 ## Try it on alphaXiv
 
-Regression case: hover both Figure 2 and Figure 3 in [DINOv3](https://www.alphaxiv.org/pdf/2508.10104), Figure 2. Some LaTeXML conversions expose captions without ordinary image links. The extension preserves allowlisted inline SVG and tries an approximate crop from a rendered PDF page containing the matching figure caption. If the destination page has not been rendered, click the original link first, then return and retry. The tooltip explicitly labels approximate crops and unavailable artwork. PDF figure previews now trim blank margins, display the artwork at a viewport-aware size, and omit repeated subfigure labels from the HTML. The main caption is limited to three lines by default; use **Full caption** to expand longer captions.
+Regression case: hover both Figure 2 and Figure 3 in [DINOv3](https://www.alphaxiv.org/pdf/2508.10104), Figure 2. Some LaTeXML conversions expose captions without ordinary image links. The extension preserves allowlisted inline SVG and tries an approximate crop from a rendered PDF page containing the matching figure caption. If the destination page has not been rendered, click the original link first, then return and retry. The tooltip explicitly labels approximate crops and unavailable artwork. PDF figure previews now trim blank margins, display the artwork at a viewport-aware size, and omit repeated subfigure labels from the HTML. The complete main caption is always displayed without truncation or expand/collapse controls. Long captions may require scrolling within the viewport-constrained tooltip.
 
 Open [RT-DETR (2304.08069)](https://www.alphaxiv.org/pdf/2304.08069). Wait for the PDF to render, then hover an existing linked Figure 4, Equation (1), or Table 1. The extension attempts to match the visible link label to the corresponding target in arXiv's structured HTML. Click the original link as usual to navigate. Move onto the preview to scroll larger tables, and press Escape to dismiss.
 
