@@ -106,5 +106,19 @@ const IperPaperPaper=(()=>{
   const exact=matches.find(el=>C.typed(el.textContent)===key);
   return C.norm(exact?.textContent||matches[0]?.textContent||"");
  }
- return {parse,preview,mainCaption};
+ async function prepareArtwork(fragment,timeoutMs=8000){
+  const images=[...fragment.querySelectorAll("img")];
+  const pending=new Set(images),failed=new Set();let timer;
+  const wait=Promise.all(images.map(async img=>{
+   try{await img.decode();if(!img.naturalWidth||!img.naturalHeight)failed.add(img);}
+   catch{failed.add(img);}finally{pending.delete(img);}
+  }));
+  try{
+   await Promise.race([wait,new Promise(resolve=>{timer=setTimeout(resolve,timeoutMs);})]);
+   for(const img of pending)failed.add(img);
+   for(const img of failed)if(img.parentNode)img.replaceWith(document.createTextNode("[Image unavailable]"));
+   return {complete:failed.size===0,images:images.length,failed:failed.size};
+  }finally{clearTimeout(timer);}
+ }
+ return {parse,preview,mainCaption,prepareArtwork};
 })();

@@ -31,3 +31,16 @@ const nested='<figure class="ltx_figure" id="F2"><figure class="ltx_figure"><fig
 const nestedIndex=IperPaperPaper.parse(nested,base);
 if(IperPaperPaper.mainCaption(nestedIndex.resolve("figure:2"),"figure:2")!=="Figure 2: The main caption.")throw Error("Incorrect main caption");
 document.getElementById("result").textContent="Six reference and safety checks passed.";
+
+(async()=>{
+ const stage=document.createDocumentFragment(),image=document.createElement("img");
+ image.src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10'%3E%3Crect width='20' height='10' fill='red'/%3E%3C/svg%3E";
+ stage.append(image);
+ const ready=await IperPaperPaper.prepareArtwork(stage,2000);
+ if(!ready.complete||!image.naturalWidth||!stage.querySelector("img"))throw Error("Artwork was not decoded");
+ const broken=document.createDocumentFragment(),bad=document.createElement("img");
+ bad.src="data:image/png;base64,invalid";broken.append(bad);
+ const failed=await IperPaperPaper.prepareArtwork(broken,2000);
+ if(failed.complete||broken.querySelector("img"))throw Error("Broken image remains in staged preview");
+ document.getElementById("result").textContent+=" Artwork readiness checks passed.";
+})().catch(e=>{document.getElementById("result").textContent="FAIL: "+e.message;throw e;});

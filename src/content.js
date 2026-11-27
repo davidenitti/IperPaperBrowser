@@ -135,43 +135,51 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   host.style.left=left+"px";host.style.top=top+"px";
  }
  new ResizeObserver(position).observe(card);
- function show(link,key,id){
+ async function show(link,key,id){
   const token=++serial,[kind,num]=key.split(":");
-  header.textContent=(kind[0].toUpperCase()+kind.slice(1)+" "+num)+" · IperPaper";
-  body.dataset.kind=kind;body.textContent="Loading arXiv preview…";footer.replaceChildren();
-  host.style.display="block";position();
-  loadPaper(id).then(index=>{
-   if(token!==serial||current!==link||!link.isConnected||C.base(id)!==C.base(C.paperId(location.href)||""))return;
-   const target=index.resolve(key);body.replaceChildren();
-   if(target)body.append(P.preview(target,index.url));else body.textContent="No unique structured target found for this reference.";
-   if(kind==="figure"){
-    const fallback=()=>{
-     if(token!==serial||current!==link||body.querySelector("img,svg,.ip-pdf-fallback"))return;
+  const active=()=>token===serial&&current===link&&link.isConnected&&C.base(id)===C.base(C.paperId(location.href)||"");
+  // Stage all content off-screen; reveal once the artwork is decoded.
+  let fragment=document.createDocumentFragment(),index=null,target=null,error=null;
+  try{
+   index=await loadPaper(id);
+   if(!active())return;
+   target=index.resolve(key);
+   if(target){
+    fragment=P.preview(target,index.url);
+    const artwork=await P.prepareArtwork(fragment);
+    if(!active())return;
+    if(kind==="figure"&&(!artwork.complete||!fragment.querySelector("img,svg"))){
      const crop=PDF.figure(key);
      if(crop){
-      // The original PDF crop already contains its subfigure labels.
-      // Replace the HTML transcription instead of appending the same labels twice.
-      const caption=compactCaption(target,key);body.replaceChildren(crop);
-      if(caption)body.append(caption);
+      fragment=document.createDocumentFragment();fragment.append(crop);
+      const caption=compactCaption(target,key);if(caption)fragment.append(caption);
      }
-     else if(!body.querySelector(".ip-figure-warning")){
-      const note=document.createElement("p");note.className="ip-figure-warning";
-      note.textContent="Figure artwork unavailable in HTML and no rendered PDF caption region was found. Click the original reference to display the figure, then return and hover again.";
-      body.prepend(note);
-     }
-     position();
-    };
-    for(const img of body.querySelectorAll("img"))img.addEventListener("error",()=>queueMicrotask(fallback),{once:true});
-    fallback();
+    }
+   }else fragment.append(document.createTextNode("No unique structured target found for this reference."));
+  }catch(e){error=e;}
+  if(!active())return;
+  if(kind==="figure"&&!fragment.querySelector("img,svg,canvas")){
+   const crop=PDF.figure(key);
+   if(crop){
+    fragment=document.createDocumentFragment();fragment.append(crop);
+    const caption=compactCaption(target,key);if(caption)fragment.append(caption);
+   }else if(!error){
+    const note=document.createElement("p");note.className="ip-figure-warning";
+    note.textContent="Figure artwork unavailable. Open the original reference to display the figure, then return and retry.";
+    fragment.prepend(note);
    }
-   if(!body.textContent.trim()&&!body.querySelector("img,math,svg,canvas"))body.textContent="No preview content available.";
+  }
+  if(error&&!fragment.childNodes.length)fragment.append(document.createTextNode("Preview unavailable: "+error.message));
+  if(!fragment.textContent.trim()&&!fragment.querySelector("img,math,svg,canvas"))fragment.append(document.createTextNode("No preview content available."));
+  if(!active())return;
+  header.textContent=(kind[0].toUpperCase()+kind.slice(1)+" "+num)+" · IperPaper";
+  body.dataset.kind=kind;body.replaceChildren(fragment);footer.replaceChildren();
+  if(index){
    const source=document.createElement("a");source.href=index.url+(target?.id?"#"+encodeURIComponent(target.id):"");
    source.textContent="Open arXiv HTML";source.target="_blank";source.rel="noopener noreferrer";footer.append(source);
    if(!C.versioned(id))footer.append(" · PDF revision not confirmed; numbering may differ.");
-   position();
-  }).catch(e=>{if(token!==serial||current!==link)return;body.textContent="Preview unavailable: "+e.message;
-   if(kind==="figure"){const crop=PDF.figure(key);if(crop)body.replaceChildren(crop);}
-   footer.textContent="The original PDF link still works.";position();});
+  }else footer.textContent="The original PDF link still works.";
+  host.style.display="block";position();
  }
  function activate(link){
   if(!enabled||!C.paperId(location.href)){if(current)close();return;}
@@ -183,6 +191,8 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   // Only augment references not already handled by alphaXiv.
   if(!key||! /^(figure|table|equation):/.test(key)){if(current)close();return;}
   close();current=link;const id=versionedId();if(!id){close();return;}
+  // Start loading during the hover delay, without revealing a loading card.
+  loadPaper(id).catch(()=>{});
   showTimer=setTimeout(()=>{if(current===link&&link.isConnected)show(link,key,id);},180);
  }
  document.addEventListener("pointermove",e=>{
