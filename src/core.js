@@ -1,6 +1,6 @@
 "use strict";
 const IperPaperCore=(function createCore(){
- const norm=s=>String(s??"").replace(/\s+/g," ").trim();
+ const norm=s=>String(s??"").replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g,"").replace(/\s+/g," ").trim();
  const id=/^(?:\d{4}\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(?:v[1-9]\d*)?$/i;
  const base=s=>s.replace(/v\d+$/i,""), versioned=s=>/v[1-9]\d*$/i.test(s);
  const kinds={figure:"figure",fig:"figure",table:"table",tab:"table",equation:"equation",eq:"equation"};
@@ -38,6 +38,32 @@ const IperPaperCore=(function createCore(){
   if(!t&&h&&/^[A-Z]?\d+[a-z]?$/i.test(h[2]))return key(kind,h[2]);
   return null;
  }
+ // Prefer explicitly typed labels from the PDF link itself. The viewer can
+ // expose these in accessibility attributes or native tooltip metadata even
+ // when the selectable text layer has clipped glyphs or unusual spacing.
+ function resolveLink(text,href,context,labels=[],allowLabelOnly=false){
+  let dest=String(href??"");
+  try{dest=decodeURIComponent(dest);}catch{}
+  const fragment=dest.replace(/^.*#/,"");
+  if(/^(?:cite|citation|bib)[.:-]/i.test(fragment))return null;
+  if(/^\s*\[\d+(?:\s*[,–-]\s*\d+)*\]\s*$/.test(norm(text)))return null;
+  const fromMetadata=new Set();
+  for(const raw of labels){
+   const t=norm(raw);
+   // Explicit type and label only: do not infer a citation's number or year.
+   const k=typed(t);
+   if(k&&!/[,–—]\s*\d/.test(t))fromMetadata.add(k);
+  }
+  if(fromMetadata.size>1)return null;
+  const metadata=[...fromMetadata][0]||null;
+  if(!href)return allowLabelOnly?metadata:null;
+  const primary=ref(text,href,context);
+  // A named destination with a conflicting type must not be overridden.
+  const type=fragment.match(/^(figure|fig|table|tab|equation|eq)[.:-]/i);
+  if(metadata&&type&&!metadata.startsWith(kinds[type[1].toLowerCase()]+":"))return null;
+  if(primary&&metadata&&primary!==metadata)return null;
+  return primary||metadata;
+ }
  function paperId(url){
   try{const u=new URL(url),m=u.pathname.match(/^\/pdf\/(.+?)\/?$/);return u.protocol==="https:"&&["alphaxiv.org","www.alphaxiv.org"].includes(u.hostname)&&m&&id.test(m[1])?m[1]:null;}catch{return null;}
  }
@@ -56,6 +82,6 @@ const IperPaperCore=(function createCore(){
  function safeAsset(raw,source){
   try{const u=new URL(raw,source),b=new URL(source);return u.origin==="https://arxiv.org"&&!u.username&&!u.password&&u.pathname.startsWith(b.pathname.replace(/\/$/,"")+"/")&&/\.(png|jpe?g|gif|webp|svg)$/i.test(u.pathname)?u.href:null;}catch{return null;}
  }
- return {norm,id,base,versioned,key,typed,label,ref,paperId,assetVersion,safeAsset};
+ return {norm,id,base,versioned,key,typed,label,ref,resolveLink,paperId,assetVersion,safeAsset};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperCore;

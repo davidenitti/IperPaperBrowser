@@ -92,3 +92,132 @@ test("version detection",()=>assert.equal(C.assetVersion("2304.08069",["https://
 test("ambiguous versions",()=>assert.equal(C.assetVersion("2304.08069",["https://pdfs.assets.alphaxiv.org/2304.08069v3.pdf","https://pdfs.assets.alphaxiv.org/2304.08069v2.pdf"]),"2304.08069"));
 test("safe figure",()=>assert.equal(C.safeAsset("x1.png","https://arxiv.org/html/2304.08069v3/"),"https://arxiv.org/html/2304.08069v3/x1.png"));
 test("reject outside asset",()=>assert.equal(C.safeAsset("https://example.com/x.png","https://arxiv.org/html/2304.08069v3/"),null));
+
+const metadataCases=[
+  [
+    "missing glyphs",
+    "#page=4",
+    "",
+    [
+      "Fig. 3"
+    ],
+    false,
+    "figure:3"
+  ],
+  [
+    "3",
+    "#page=4",
+    "",
+    [
+      "Fig. 3"
+    ],
+    false,
+    "figure:3"
+  ],
+  [
+    "Fi​g. 3",
+    "#page=4",
+    "",
+    [],
+    false,
+    "figure:3"
+  ],
+  [
+    "",
+    "#figure.3",
+    "",
+    [],
+    false,
+    "figure:3"
+  ],
+  [
+    "",
+    "",
+    "",
+    [
+      "Fig. 3"
+    ],
+    true,
+    "figure:3"
+  ],
+  [
+    "",
+    "",
+    "",
+    [
+      "Fig. 3"
+    ],
+    false,
+    null
+  ],
+  [
+    "2024",
+    "#cite.Vo2024",
+    "",
+    [
+      "Fig. 3"
+    ],
+    false,
+    null
+  ],
+  [
+    "2024",
+    "#page=49",
+    "",
+    [
+      "Vo et al., 2024"
+    ],
+    false,
+    null
+  ],
+  [
+    "[20]",
+    "#page=4",
+    "",
+    [
+      "Fig. 3"
+    ],
+    false,
+    null
+  ],
+  [
+    "3",
+    "#table.3",
+    "",
+    [
+      "Fig. 3"
+    ],
+    false,
+    null
+  ],
+  [
+    "Figure 2",
+    "#page=4",
+    "",
+    [
+      "Fig. 3"
+    ],
+    false,
+    null
+  ],
+  [
+    "3",
+    "#page=4",
+    "",
+    [
+      "Fig. 3",
+      "Table 3"
+    ],
+    false,
+    null
+  ],
+  [
+    "(2)",
+    "#equation.2",
+    "",
+    [],
+    false,
+    "equation:2"
+  ]
+];
+for(const [text,href,context,labels,allow,expected] of metadataCases)test('link metadata '+JSON.stringify([text,href,labels]),()=>assert.equal(C.resolveLink(text,href,context,labels,allow),expected));
