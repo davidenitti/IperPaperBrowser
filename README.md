@@ -2,9 +2,9 @@
 
 Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables and equations to see previews without leaving the paper. Citations are intentionally left to alphaXiv's existing hover cards; the extension does not create citation tooltips.
 
-## Status — 0.1.5 experimental
+## Status — 0.1.6 experimental
 
-One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory. Preview artwork is decoded before the tooltip is revealed, avoiding intermediate loading cards and image-driven layout shifts. The first hover may take longer on a slow connection; failed image loads time out after eight seconds and can fall back to a rendered PDF crop.
+One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory. Tooltips omit the arXiv HTML source link and revision-status footer for a cleaner reading experience. Preview artwork is decoded before the tooltip is revealed, avoiding intermediate loading cards and image-driven layout shifts. The first hover may take longer on a slow connection; failed image loads time out after eight seconds and can fall back to a rendered PDF crop.
 
 **Initial user testing confirmed hover, caption retrieval and PDF artwork fallback in alphaXiv (DINOv3).** The compact layout and citation exclusion still need live validation. The adapter assumes accessible PDF.js annotation and text layers. Missing HTML, ambiguous references, unusual link destinations and changes to alphaXiv may prevent previews. Individual symbol explanations and PDF-only region detection are future work.
 
@@ -61,7 +61,7 @@ If a permission prompt appears, allow access to arxiv.org and alphaXiv. If no te
 
 - Detect existing internal PDF hyperlinks using standard PDF.js DOM conventions.
 - Infer the reference from visible link labels, named destination types, link title/accessibility metadata, and overlapping selectable text coordinates. Use annotation rectangle hit testing if the reader overlays the link. Conflicting labels and citations are ignored.
-- Identify the PDF revision from a versioned reader URL or matching PDF resource URLs when available. If unknown, use current arXiv HTML and mark that uncertainty in the tooltip.
+- Identify the PDF revision from a versioned reader URL or matching PDF resource URLs when available. If unknown, use current arXiv HTML. Reference numbering may differ between paper revisions; previews are not guaranteed to match an unconfirmed revision.
 - Request only that paper's HTML via the background script. Index LaTeXML reference anchors, captions and labels.
 - Reconstruct allowed text, table and MathML elements in an isolated tooltip rather than injecting remote HTML, styles or JavaScript. Figure images load from the same paper's arXiv asset path.
 - Preserve the original PDF rendering and native link navigation. No PDF recompilation or destination-region detection required.
