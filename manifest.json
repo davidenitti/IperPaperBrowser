@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "IperPaperBrowser",
+  "version": "0.1.0",
+  "description": "Hover scientific references in alphaXiv to preview equations, figures, tables and citations.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://arxiv.org/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "scripts": [
+      "src/background.js"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.alphaxiv.org/*",
+        "https://alphaxiv.org/*"
+      ],
+      "js": [
+        "src/core.js",
+        "src/paper.js",
+        "src/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "iperpaperbrowser@davidenitti.github.io",
+      "strict_min_version": "121.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "minimum_chrome_version": "121",
+  "action": {
+    "default_title": "IperPaperBrowser",
+    "default_popup": "popup.html"
+  }
+}

@@ -1,0 +1,39 @@
+"use strict";
+const ID=/^(?:\d{4}\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(?:v[1-9]\d*)?$/i;
+const cache=new Map(),pending=new Map();
+async function load(id){
+ const hit=cache.get(id);if(hit&&Date.now()-hit.time<600000)return hit.value;
+ if(pending.has(id))return pending.get(id);
+ const job=(async()=>{
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+  try{
+   const r=await fetch("https://arxiv.org/html/"+id,{credentials:"omit",referrerPolicy:"no-referrer",signal:controller.signal});
+   const u=new URL(r.url),actual=u.pathname.replace(/^\/html\//,"").replace(/\/$/,"");
+   if(!r.ok||u.origin!=="https://arxiv.org"||!u.pathname.startsWith("/html/")||!ID.test(actual)||
+      actual.replace(/v\d+$/,"")!==id.replace(/v\d+$/,"")||(/v\d+$/.test(id)&&actual!==id)||
+      !/text\/html/i.test(r.headers.get("content-type")||""))throw Error("Matching arXiv HTML is unavailable.");
+   const reader=r.body.getReader(),decoder=new TextDecoder(),chunks=[];let bytes=0;
+   try{while(true){const {done,value}=await reader.read();if(done)break;
+    bytes+=value.byteLength;if(bytes>12*1024*1024){await reader.cancel();throw Error("Paper HTML exceeds size limit.");}
+    chunks.push(decoder.decode(value,{stream:true}));
+   }}finally{reader.releaseLock();}
+   chunks.push(decoder.decode());
+   const value={html:chunks.join(""),url:"https://arxiv.org/html/"+actual+"/"};
+   if(cache.size>=3)cache.delete(cache.keys().next().value);
+   cache.set(id,{time:Date.now(),value});return value;
+  }finally{clearTimeout(timeout);}
+ })();
+ pending.set(id,job);
+ try{return await job;}finally{pending.delete(id);}
+}
+chrome.runtime.onMessage.addListener((message,sender,reply)=>{
+ if(message?.type!=="iperpaper:get-html")return false;
+ let url;try{url=new URL(sender.url);}catch{reply({error:"Invalid sender."});return false;}
+ const current=url.pathname.replace(/^\/pdf\//,"").replace(/\/$/,"");
+ if(url.protocol!=="https:"||!["www.alphaxiv.org","alphaxiv.org"].includes(url.hostname)||
+    !url.pathname.startsWith("/pdf/")||!ID.test(current)||typeof message.id!=="string"||!ID.test(message.id)||
+    current.replace(/v\d+$/,"")!==message.id.replace(/v\d+$/,"")||(/v\d+$/.test(current)&&current!==message.id)){
+  reply({error:"Invalid paper request."});return false;
+ }
+ load(message.id).then(value=>reply(value),e=>reply({error:e.message||"Unable to load arXiv HTML."}));return true;
+});

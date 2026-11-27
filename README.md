@@ -1,2 +1,101 @@
 # IperPaperBrowser
-Enhancing the paper reading experience for browser
+
+Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables, equations and numbered citations to see previews without leaving the paper.
+
+## Status — 0.1.0 experimental
+
+One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory.
+
+**Live alphaXiv integration has not yet been tested in an actual browser.** The adapter assumes accessible PDF.js annotation and text layers. Missing HTML, ambiguous references, unusual link destinations and changes to alphaXiv may prevent previews. Individual symbol explanations and PDF-only region detection are future work.
+
+## Installation
+
+Download the repository using **Code → Download ZIP**, then extract it, or clone it:
+
+```sh
+git clone https://github.com/davidenitti/IperPaperBrowser.git
+cd IperPaperBrowser
+```
+
+If the repository is private, sign in with an authorized GitHub account. No dependencies or compilation are required.
+
+### Firefox (desktop, 121+)
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on…**.
+3. Select `manifest.json` in the extracted or cloned repository.
+4. Open or reload an alphaXiv PDF page.
+5. The temporary add-on is removed when Firefox restarts. Repeat these steps to reload it. Persistent installation in ordinary Firefox requires Mozilla signing; no signed release is provided yet.
+
+### Chrome (121+)
+
+1. Open `chrome://extensions`.
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and select the repository folder containing `manifest.json`.
+4. Open or reload an alphaXiv PDF page.
+5. After pulling updates, click **Reload** on the extension card and refresh the paper.
+
+Both browsers load the same files. The manifest declares a Chrome service worker and a Firefox background script using the same JavaScript. No store listing is available yet.
+
+## Try it on alphaXiv
+
+Open [RT-DETR (2304.08069)](https://www.alphaxiv.org/pdf/2304.08069). Wait for the PDF to render, then hover an existing linked Figure 4, Equation (1), Table 1, or numbered bibliography citation. The extension attempts to match the visible link label to the corresponding target in arXiv's structured HTML. Click the original link as usual to navigate. Move onto the preview to scroll larger tables, and press Escape to dismiss.
+
+This is a manual smoke-test procedure, not a claim that the live viewer has been validated.
+
+If nothing appears, check the toolbar toggle, verify the extension is enabled on alphaXiv, and inspect the viewer in DevTools:
+
+```js
+console.table({
+  pages: document.querySelectorAll(".page, [data-page-number]").length,
+  textSpans: document.querySelectorAll(".textLayer span").length,
+  links: document.querySelectorAll(".annotationLayer a, .linkAnnotation a, [data-annotation-id] a").length
+});
+```
+
+If a permission prompt appears, allow access to arxiv.org and alphaXiv. If no text or link layers are detected, open a GitHub issue with browser version, paper URL, and diagnostic counts. Do not include login tokens or private browsing data.
+
+## How it works
+
+- Detect existing internal PDF hyperlinks using standard PDF.js DOM conventions.
+- Infer the reference from visible link labels, named destination types, and overlapping selectable text coordinates.
+- Identify the PDF revision from a versioned reader URL or matching PDF resource URLs when available. If unknown, use current arXiv HTML and mark that uncertainty in the tooltip.
+- Request only that paper's HTML via the background script. Index LaTeXML reference anchors, captions, labels and bibliography items.
+- Reconstruct allowed text, table and MathML elements in an isolated tooltip rather than injecting remote HTML, styles or JavaScript. Figure images load from the same paper's arXiv asset path.
+- Preserve the original PDF rendering and native link navigation. No PDF recompilation or destination-region detection required.
+
+## Privacy and permissions
+
+The extension reads the current alphaXiv PDF page's links and selectable text. On demand it sends the paper's public arXiv ID to arxiv.org to retrieve HTML; figure images may also load from arXiv. HTML requests omit credentials and referrers. No analytics, AI API keys, alphaXiv account access, or project-operated server. Only the enabled setting is persisted. Ordinary web server logs may record arXiv requests. The manifest requests storage and the arXiv host permission; content scripts are scoped to alphaXiv.
+
+## Development
+
+```
+manifest.json        Shared Firefox / Chrome configuration
+src/core.js          Pure reference and version parsing helpers
+src/background.js    Validated arXiv HTML fetch and memory cache
+src/paper.js         LaTeXML indexing and safe DOM reconstruction
+src/content.js       alphaXiv PDF hover adapter and tooltip
+popup.*              Enable / disable UI
+tests/               Unit tests and synthetic browser fixture
+```
+
+Run unit tests (Node.js 18+; no npm install):
+
+```sh
+node --test tests/core.test.cjs
+```
+
+Open `tests/browser.html` in a browser to exercise reference indexing and safe rendering with a synthetic LaTeXML fixture. Then use the live smoke test above in both browsers. Papers without corresponding HTML have no preview in this version. No undocumented alphaXiv API is required.
+
+## Roadmap
+
+- Validate the adapter on real Firefox and Chrome sessions.
+- Handle more reference formats, exact revision discovery and PDF-only papers.
+- Add native PDF region previews when structured HTML is missing.
+- Add contextual mathematical symbol explanations and persistent annotations using the IperPaper model.
+- Package and sign browser-store releases.
+
+## License
+
+MIT; see [LICENSE](LICENSE). Paper contents and figure images retain their respective authors' licenses. Not affiliated with alphaXiv or arXiv.
