@@ -19,3 +19,15 @@ test("unsafe citation destination does not open a tab",()=>{
  handler({type:"iperpaper:open-citation",id:"2611.22962",destination:"javascript:alert(1)"},{url:"https://www.alphaxiv.org/pdf/2611.22962",tab:{id:5}},r=>reply=r);
  assert.equal(tabs.length,0);assert.ok(reply.error);
 });
+
+test("external reference opens in new tab",()=>{
+ const {handler,tabs}=setup();let reply;
+ const url="https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1";
+ handler({type:"iperpaper:open-citation",id:"2611.22962",destination:url},{url:"https://www.alphaxiv.org/pdf/2611.22962",tab:{id:5}},r=>reply=r);
+ assert.equal(tabs.length,1);assert.equal(tabs[0].url,url);assert.equal(tabs[0].openerTabId,5);assert.equal(reply.ok,true);
+});
+test("same paper cannot be opened from citation handler",()=>{
+ const {handler,tabs}=setup();let reply;
+ handler({type:"iperpaper:open-citation",id:"2611.22962",destination:"https://arxiv.org/abs/2611.22962v2"},{url:"https://www.alphaxiv.org/pdf/2611.22962",tab:{id:5}},r=>reply=r);
+ assert.equal(tabs.length,0);assert.ok(reply.error);
+});

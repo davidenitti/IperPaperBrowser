@@ -151,6 +151,34 @@ const IperPaperCore=(function createCore(){
    return null;
   }catch{return null;}
  }
- return {norm,id,base,versioned,key,typed,label,ref,resolveLink,paperId,assetVersion,safeAsset,citationKeys,citationLabel,paperLink,titleKey,chooseTitleMatch};
+ // Explicit bibliography URLs may refer to blogs, documentation or other websites.
+ function citationDestination(raw,current=""){
+  if(typeof raw!=="string"||!/^https?:\/\//i.test(raw.trim()))return null;
+  try{
+   const input=new URL(raw.trim());
+   if(input.username||input.password||!["http:","https:"].includes(input.protocol))return null;
+   const known=paperLink(input.href);
+   const currentPaper=paperId(current);
+   if(known){
+    const target=paperId(known);
+    if(target&&currentPaper&&base(target)===base(currentPaper))return null;
+    return known;
+   }
+   // Reader navigation, internal arXiv paths and malformed paper IDs are not external references.
+   if(/(^|\.)(alphaxiv\.org|arxiv\.org)$/i.test(input.hostname))return null;
+   if(!input.hostname.includes(".")||/^(?:localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/i.test(input.hostname)||input.hostname.endsWith(".local"))return null;
+   return input.href;
+  }catch{return null;}
+ }
+ function citationUrls(text){
+  // PDF/HTML citation text can break the URL immediately after the scheme.
+  const source=String(text??"").replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g,"").replace(/(https?:\/\/)\s+/gi,"$1");
+  return [...new Set((source.match(/https?:\/\/[^\s<>"\u201c\u201d]+/gi)||[]).map(raw=>{
+   let value=raw.replace(/[.,;:!?]+$/,"");
+   while(value.endsWith(")")&&(value.match(/\)/g)||[]).length>(value.match(/\(/g)||[]).length)value=value.slice(0,-1);
+   return value.replace(/[\]}]+$/,"");
+  }))];
+ }
+ return {norm,id,base,versioned,key,typed,label,ref,resolveLink,paperId,assetVersion,safeAsset,citationKeys,citationLabel,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperCore;

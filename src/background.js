@@ -68,7 +68,7 @@ async function lookupTitle(title){
 }
 // Opening a tab in the background context also works after an async title lookup.
 function openCitationTab(raw,sender,reply){
- const destination=IperPaperCore.paperLink(raw);
+ const destination=IperPaperCore.citationDestination(raw,sender.url);
  if(!destination){reply({error:"Invalid citation destination."});return;}
  const options={url:destination,active:true};
  if(Number.isInteger(sender.tab?.id))options.openerTabId=sender.tab.id;

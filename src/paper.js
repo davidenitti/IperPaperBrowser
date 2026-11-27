@@ -48,9 +48,11 @@ const IperPaperPaper=(()=>{
   const citations=new Map(),bibliography=new Map();
   function addCitation(k,url){if(!k||!url)return;const set=citations.get(k)||new Set();set.add(url);citations.set(k,set);}
   for(const item of doc.querySelectorAll(".ltx_bibitem")){
-   const direct=[...item.querySelectorAll("a[href]")].map(a=>C.paperLink(a.getAttribute("href"),url)).filter(Boolean);
+   const sourcePaper=C.paperLink(url)||"";
+   const direct=[...item.querySelectorAll("a[href]")].map(a=>C.citationDestination(a.getAttribute("href"),sourcePaper)).filter(Boolean);
+   const written=C.citationUrls(item.textContent).map(raw=>C.citationDestination(raw,sourcePaper)).filter(Boolean);
    const arxivText=[...C.norm(item.textContent).matchAll(/\barXiv\s*:\s*((?:\d{4}\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(?:v[1-9]\d*)?)/gi)].map(m=>C.paperLink("https://arxiv.org/abs/"+m[1])).filter(Boolean);
-   const links=[...new Set([...direct,...arxivText])],preferred=links.filter(x=>x.startsWith("https://www.alphaxiv.org/pdf/")),usable=preferred.length?preferred:links;
+   const links=[...new Set([...direct,...written,...arxivText].map(raw=>C.citationDestination(raw,sourcePaper)).filter(Boolean))],preferred=links.filter(x=>x.startsWith("https://www.alphaxiv.org/pdf/")),usable=preferred.length?preferred:links;
    if(usable.length!==1)continue;
    const destination=usable[0];bibliography.set(item,destination);
    if(item.id){

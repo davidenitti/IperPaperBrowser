@@ -99,3 +99,7 @@ const lazyParsed=IperPaperPaper.parse(lazyFixture,"https://arxiv.org/html/2304.0
 const lazyPreview=IperPaperPaper.preview(lazyParsed.resolve("figure:10"),"https://arxiv.org/html/2304.08069/","figure");
 if(!lazyPreview.querySelector("img")?.src.endsWith("/2304.08069v3/x1.png"))throw Error("Versioned lazy asset");
 document.getElementById("result").textContent+=" Citation and image source checks passed.";
+
+const externalCitation='<div class="ltx_bibitem" id="bib.cartesia"><span class="ltx_tag_bibitem">[4]</span> Cartesia Research. https://<wbr>www.cartesia.ai/blog/from-tokens-to-bytes-part-1.</div><a href="#bib.cartesia">4</a>';
+const externalParsed=IperPaperPaper.parse(externalCitation,"https://arxiv.org/html/2611.22962/");
+if(externalParsed.citation(["num:4"])!=="https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1")throw Error("External bibliography URL not resolved");

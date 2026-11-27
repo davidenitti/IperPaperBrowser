@@ -291,7 +291,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    }
   }
   for(const root of document.querySelectorAll('[role="tooltip"],[data-radix-popper-content-wrapper],[role="dialog"]')){
-   if(near(root)&&(/jump to page/i.test(root.textContent)||root.querySelector("img")&&root.querySelector("a[href],button")))roots.add(root);
+   if(near(root)&&(/jump to page/i.test(root.textContent)||root.querySelector("img,svg")&&root.querySelector("a[href],button")))roots.add(root);
   }
   // alphaXiv's rich card can use ordinary divs. Walk up only from the
   // distinctive small jump control, not from arbitrary page text.
@@ -301,7 +301,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    if(!/^jump to page\s+\d+$/i.test(t))continue;
    let parent=el.parentElement;
    for(let i=0;parent&&i<7;i++,parent=parent.parentElement){
-    if(near(parent)&&parent.querySelector("img")&&C.norm(parent.textContent).length>70){roots.add(parent);break;}
+    if(near(parent)&&parent.querySelector("img,svg")&&C.norm(parent.textContent).length>70){roots.add(parent);break;}
    }
   }
   const candidates=[...roots].filter(el=>![...roots].some(other=>other!==el&&el.contains(other)));
@@ -309,10 +309,18 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  }
  function cardDetails(root){
   if(!root)return {destination:null,title:null,action:null};
-  const destinations=new Set(),currentId=C.paperId(location.href);
-  for(const a of root.querySelectorAll("a[href]")){
-   const dest=C.paperLink(a.getAttribute("href"),location.href),id=dest&&C.paperId(dest);
-   if(id&&currentId&&C.base(id)!==C.base(currentId))destinations.add(dest);
+  const destinations=new Set();
+  // Prefer a URL explicitly printed in a reference card (e.g. a blog citation).
+  // Author links or internal jump controls elsewhere in a card are not its destination.
+  const printed=new Set(C.citationUrls(root.textContent).map(raw=>C.citationDestination(raw,location.href)).filter(Boolean));
+  if(printed.size===1)destinations.add([...printed][0]);
+  else if(!printed.size)for(const a of root.querySelectorAll("a[href]")){
+   const raw=a.getAttribute("href"),label=C.norm([a.getAttribute("aria-label"),a.getAttribute("title"),a.textContent].filter(Boolean).join(" "));
+   if(/bookmark|jump to page|share/i.test(label))continue;
+   const paper=C.paperLink(raw,location.href);
+   const explicit=paper||(/^https?:\/\//i.test(raw||"")?raw:null);
+   const dest=explicit&&C.citationDestination(explicit,location.href);
+   if(dest&&(C.paperId(dest)||/^(?:open|read|view|go to|visit)(?: the)? (?:paper|pdf|article|link|website|reference)\b/i.test(label)||a.querySelector("svg.lucide-external-link,svg.lucide-arrow-right,svg[data-lucide='external-link']")))destinations.add(dest);
   }
   // The card title is usually a heading or a bold, text-only block.
   const titleCandidates=[];
@@ -345,7 +353,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   // A rich citation card disambiguates a clipped number / year label.
   if(!keys.length&&!card)return null;
   const id=versionedId(),index=id&&resolved.get(id),details=cardDetails(card);
-  const fromIndex=index?.citation(keys)||null;
+  const fromIndex=C.citationDestination(index?.citation(keys),location.href);
   if(fromIndex&&details.destination){
    const a=C.paperId(fromIndex),b=C.paperId(details.destination);
    if(fromIndex!==details.destination&&(!a||!b||C.base(a)!==C.base(b)))return null;
@@ -387,7 +395,8 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   (async()=>{
    const dest=intent.title&&intent.id?await searchTitle(intent.title,intent.id):null;
    if(location.href!==intent.route)return;
-   if(dest)openCitation(dest,intent.id);
+   const safe=C.citationDestination(dest,intent.route);
+   if(safe)openCitation(safe,intent.id);
    // Never invoke a native action that might replace the current reading tab.
   })();
  }

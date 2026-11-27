@@ -2,7 +2,7 @@
 
 Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables and equations to see previews without leaving the paper. Citations are intentionally left to alphaXiv's existing hover cards; the extension does not create citation tooltips.
 
-## Status — 0.1.16 experimental
+## Status — 0.1.17 experimental
 
 One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. Equation previews prefer locally bundled KaTeX 0.19.1 with its TeX fonts; if TeX metadata is missing, unsupported, or the fonts fail to load, the original MathML rendering is retained. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory. Tooltips omit the project name, arXiv HTML source link and revision-status footer for a cleaner reading experience. Titles contain only the reference type and number. Successful previews display content and captions without crop-source or page-number metadata. Preview artwork is decoded before the tooltip is revealed, avoiding intermediate loading cards and image-driven layout shifts. The first hover may take longer on a slow connection; failed image loads time out after eight seconds and can fall back to a rendered PDF crop.
 
@@ -39,11 +39,13 @@ Both browsers load the same files. The manifest declares a Chrome service worker
 
 ## Try it on alphaXiv
 
+External citation regression: [HiT](https://www.alphaxiv.org/pdf/2611.22962), page 3, citation [4], references `https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1`. Explicit URLs in native reference cards and bibliographies can open directly in a new tab, including non-arXiv resources. The current paper (including other versions) is rejected as a citation destination. No URL is hardcoded in the resolver. Live browser verification is pending.
+
 Citation-click regression: [HiT](https://www.alphaxiv.org/pdf/2611.22962), page 6, citation [20], should open a new tab with [Dynamic Chunking](https://www.alphaxiv.org/pdf/2507.07955). The extension captures the active native citation card before pointerdown can dismiss it and handles clicks at window capture. If no direct arXiv destination is exposed, it may query the public arXiv API by the visible citation title on click and requires an exact, unique title match. If resolution fails, the extension does not activate a native paper button that might replace the current tab. Resolved destinations always open in a new foreground tab, preserving the original paper and its reading position. The extra export.arxiv.org host permission is used only for this lookup. No citation-specific mapping is hardcoded; live browser verification remains pending.
 
 Figure 10 regression: [HiT (2611.22962)](https://www.alphaxiv.org/pdf/2611.22962). Images may now use same-paper versioned paths, lazy-loading attributes or picture sources. If direct raster image loading fails, the extension can retry through its background context. Missing artwork still falls back to a crop of an already-rendered PDF page where available.
 
-Clicking a PDF citation with an unambiguous linked bibliography destination opens that paper in a new tab (alphaXiv PDF for arXiv papers, otherwise a known scholarly destination). Native citation hover cards remain unchanged. Ambiguous/unresolved citations and modified clicks retain native behavior. HTML may be prefetched for this purpose; live verification of citation navigation is pending.
+Clicking a PDF citation with an unambiguous linked bibliography destination opens that paper in a new tab (alphaXiv PDF for arXiv papers, otherwise an explicit external reference URL). Native citation hover cards remain unchanged. Ambiguous/unresolved citations and modified clicks retain native behavior. HTML may be prefetched for this purpose; live verification of citation navigation is pending.
 
 Table layout regression: [HiT (2611.22962)](https://www.alphaxiv.org/pdf/2611.22962), page 11, Table 5. The preview should retain four columns and four data rows, rather than flattening the table into a line. Class-based LaTeXML table structures are normalized into actual HTML tables, and display roles and viewport width are explicitly constrained. Very wide tables can scroll horizontally within the tooltip. Live verification of this paper is pending.
 

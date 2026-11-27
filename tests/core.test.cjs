@@ -235,3 +235,10 @@ test("arXiv DOI links directly to PDF",()=>assert.equal(C.paperLink("https://doi
 test("exact native card title lookup",()=>assert.equal(C.chooseTitleMatch("Dynamic Chunking for End-to-End Hierarchical Sequence Modeling",[{title:"Dynamic Chunking for End-to-End Hierarchical Sequence Modeling",id:"https://arxiv.org/abs/2507.07955v2"}]),"https://www.alphaxiv.org/pdf/2507.07955"));
 test("title lookup rejects near match",()=>assert.equal(C.chooseTitleMatch("Dynamic Chunking for End-to-End Hierarchical Sequence Modeling",[{title:"Dynamic Chunking for Diffusion Language Models",id:"https://arxiv.org/abs/2605.15676"}]),null));
 test("title lookup rejects ambiguous exact matches",()=>assert.equal(C.chooseTitleMatch("A sufficiently long title",[{title:"A sufficiently long title",id:"https://arxiv.org/abs/2507.07955"},{title:"A sufficiently long title",id:"https://arxiv.org/abs/2605.15676"}]),null));
+
+test("printed external citation URL tolerates a break after scheme",()=>assert.deepEqual(C.citationUrls("[4] Cartesia Research. https://\nwww.cartesia.ai/blog/from-tokens-to-bytes-part-1."),["https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1"]));
+test("external blog is a valid citation",()=>assert.equal(C.citationDestination("https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1","https://www.alphaxiv.org/pdf/2611.22962"),"https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1"));
+test("current paper references cannot reopen the reader",()=>{
+ for(const raw of ["https://www.alphaxiv.org/pdf/2611.22962#page=13","https://arxiv.org/abs/2611.22962v2","https://arxiv.org/html/2611.22962/#bib.4"])assert.equal(C.citationDestination(raw,"https://www.alphaxiv.org/pdf/2611.22962"),null);
+});
+test("reject non-web destinations",()=>assert.equal(C.citationDestination("javascript:alert(1)"),null));
