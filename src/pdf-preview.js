@@ -77,10 +77,9 @@ const IperPaperPDF=(()=>{
   out.width=Math.max(1,Math.round(sw*scale));out.height=Math.max(1,Math.round(sh*scale));
   try{out.getContext("2d").drawImage(canvas,sx,sy,sw,sh,0,0,out.width,out.height);}catch{return null;}
   const wrap=document.createElement("div");wrap.className="ip-pdf-fallback";
-  const label=document.createElement("p");label.textContent="Original PDF · approximate crop · page "+(page.dataset.pageNumber||"?");
   const trimmed=trimArtwork(out);
   trimmed.setAttribute("role","img");trimmed.setAttribute("aria-label","PDF region above figure "+key.split(":")[1]);
-  wrap.append(trimmed,label);return wrap;
+  wrap.append(trimmed);return wrap;
  }
  return {figure};
 })();
