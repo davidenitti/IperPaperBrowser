@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.8 beta
+
+- Fix citation navigation from alphaXiv-exclusive publications by separating validated reader identity from arXiv network identity. Open identifiable native destinations in a new tab; reject arXiv requests for custom reader IDs and keep unresolved native actions intact. Block same-paper destinations for custom IDs as well.
+
 ## 0.2.7 beta
 
 - Accept alphaXiv-hosted papers with custom publication identifiers, including the OpenAI ETH preprint. Resolve root-relative native card links and explicit URL attributes on native buttons, and preserve the validated native URL rather than rewriting it to a different paper route. Keep the current reading tab unchanged.

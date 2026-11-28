@@ -199,6 +199,15 @@ const IperPaperCore=(function createCore(){
    return candidate&&(id.test(candidate)||/^\d{4}\.[a-z][a-z0-9-]{1,160}$/i.test(candidate))?candidate:null;
   }catch{return null;}
  }
+ // Reader identity is broader than arXiv identity. Keep paperId() strict
+ // for arXiv network requests, but allow native citation clicks on exclusive
+ // alphaXiv publications. Do not treat other alphaXiv pages as PDF readers.
+ function readerId(raw){
+  try{
+   const u=new URL(raw);
+   return u.pathname.startsWith("/pdf/")?alphaPaperTarget(u.href):null;
+  }catch{return null;}
+ }
  function paperLink(raw,source="https://www.alphaxiv.org/"){
   if(typeof raw!=="string"||!raw.trim())return null;
   try{
@@ -230,7 +239,7 @@ const IperPaperCore=(function createCore(){
    const input=new URL(raw.trim());
    if(input.username||input.password||!["http:","https:"].includes(input.protocol))return null;
    const known=paperLink(input.href);
-   const currentPaper=paperId(current);
+   const currentPaper=readerId(current);
    if(known){
     const target=alphaPaperTarget(known);
     if(target&&currentPaper&&base(target)===base(currentPaper))return null;
@@ -266,6 +275,6 @@ const IperPaperCore=(function createCore(){
    return value.replace(/[\]}]+$/,"");
   }))];
  }
- return {norm,id,base,versioned,key,typed,label,ref,resolveLink,statementAlias,paperId,assetVersion,htmlAssetBase,safeAsset,citationKeys,citationLabel,compactCitation,referenceEntry,scholarSearch,alphaPaperTarget,nativeCitationDestination,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
+ return {norm,id,base,versioned,key,typed,label,ref,resolveLink,statementAlias,paperId,assetVersion,htmlAssetBase,safeAsset,citationKeys,citationLabel,compactCitation,referenceEntry,scholarSearch,alphaPaperTarget,readerId,nativeCitationDestination,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperCore;

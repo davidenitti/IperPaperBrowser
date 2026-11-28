@@ -55,3 +55,21 @@ test("native exclusive paper link is opened exactly as supplied in a separate ta
  handler({type:"iperpaper:open-citation",id:"2611.11832",destination:url,native:true},{url:"https://www.alphaxiv.org/pdf/2611.11832",tab:{id:5}},r=>reply=r);
  assert.equal(tabs.length,1);assert.equal(tabs[0].url,url);assert.equal(tabs[0].openerTabId,5);assert.equal(reply.ok,true);
 });
+
+test("native external citation opens while reading an exclusive alphaXiv publication",()=>{
+ const {handler,tabs}=setup();let reply;
+ const id="2610.exponential-time-hypothesis-refutation";
+ const sender={url:"https://www.alphaxiv.org/pdf/"+id,tab:{id:5}};
+ const destination="https://doi.org/10.1145/800157.805047";
+ assert.equal(handler({type:"iperpaper:open-citation",id,destination,native:true},sender,r=>reply=r),true);
+ assert.equal(tabs.length,1);assert.equal(tabs[0].url,destination);assert.equal(tabs[0].active,true);assert.equal(tabs[0].openerTabId,5);assert.equal(reply.ok,true);
+ for(const type of ["iperpaper:get-html","iperpaper:get-image","iperpaper:lookup-title"]){
+  assert.equal(handler({type,id},sender,r=>reply=r),false);assert.ok(reply.error);
+ }
+ handler({type:"iperpaper:open-citation",id:"2611.11832",destination,native:true},sender,r=>reply=r);
+ assert.ok(reply.error);assert.equal(tabs.length,1);
+ handler({type:"iperpaper:open-citation",id,destination:sender.url,native:true},sender,r=>reply=r);
+ assert.ok(reply.error);assert.equal(tabs.length,1);
+ handler({type:"iperpaper:open-citation",id,destination,native:true},{url:"https://example.com/pdf/"+id,tab:{id:5}},r=>reply=r);
+ assert.ok(reply.error);assert.equal(tabs.length,1);
+});

@@ -411,10 +411,15 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   if(href===null&&!external&&!card)return null;
   // A rich citation card disambiguates a clipped number / year label.
   if(!keys.length&&!card)return null;
-  const id=versionedId(),index=id&&resolved.get(id),details=cardDetails(card,keys);
+  const arxivId=versionedId(),id=arxivId||C.readerId(location.href);
+  if(!id)return null;
+  const index=arxivId&&resolved.get(arxivId),details=cardDetails(card,keys);
   if(details.ambiguous)return null;
   if(details.native&&details.destination)return {link,id,keys,destination:details.destination,title:null,action:null,native:true,external:true,route:location.href,x:e.clientX,y:e.clientY,time:performance.now()};
   if(external)return {link,id,keys,destination:external,title:null,action:null,external:true,route:location.href,x:e.clientX,y:e.clientY,time:performance.now()};
+  // Exclusive papers have no matching arXiv HTML. Do not intercept an
+  // unresolved native action just to perform an impossible arXiv lookup.
+  if(!arxivId)return null;
   const fromIndex=C.citationDestination(index?.citation(keys),location.href);
   if(fromIndex&&details.destination){
    const a=C.paperId(fromIndex),b=C.paperId(details.destination);

@@ -2,7 +2,7 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.7 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
+**Version 0.2.8 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
 
@@ -32,7 +32,7 @@ Hover linked theorems, lemmas, propositions, corollaries, definitions, facts and
 
 ### Citation navigation
 
-Click a citation to open the native tooltip's destination in a new tab when identifiable. Generic reference cards with a matched Google Scholar search action open that search. Direct paper and bibliography links remain supported; native alphaXiv citation hover cards remain unchanged.
+Click a citation to open the native tooltip's destination in a new tab when identifiable. Generic reference cards with a matched Google Scholar search action open that search. Direct paper and bibliography links remain supported; native alphaXiv citation hover cards remain unchanged. Identifiable native citation destinations also work when reading alphaXiv-exclusive publications without an arXiv ID. Unresolved actions retain native navigation on those publications.
 
 ### Native highlighting
 
@@ -62,7 +62,7 @@ Reload the extension and refresh alphaXiv after updating the source. The codebas
 
 ## Usage
 
-**Reference previews and citation links** are enabled by default, subject to Firefox's required installation consent. Opening an alphaXiv PDF prefetches its arXiv HTML and caches the result for fast previews. Disable reference features in the popup to stop new requests. Highlighting has a separate setting, enabled by default, and does not require arXiv requests. Existing explicit opt-outs are respected.
+**Reference previews and citation links** are enabled by default, subject to Firefox's required installation consent. Opening an alphaXiv PDF with an arXiv ID prefetches its arXiv HTML and caches the result for fast previews. Disable reference features in the popup to stop new requests. Highlighting has a separate setting, enabled by default, and does not require arXiv requests. Existing explicit opt-outs are respected.
 
 Hover linked equations, figures, tables or mathematical statements; Escape dismisses the preview. Ordinary links retain native navigation. Resolvable citations are opened in a new foreground tab. Citation lookup may request the paper's bibliography on demand. If a citation lookup or tab opening fails, a message appears; click the same citation again within 30 seconds to allow alphaXiv's original navigation.
 

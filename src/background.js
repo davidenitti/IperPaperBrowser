@@ -80,10 +80,11 @@ function openCitationTab(raw,sender,reply,native=false){
 chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  if(!["iperpaper:get-html","iperpaper:get-image","iperpaper:lookup-title","iperpaper:open-citation"].includes(message?.type))return false;
  let url;try{url=new URL(sender.url);}catch{reply({error:"Invalid sender."});return false;}
- const current=url.pathname.replace(/^\/pdf\//,"").replace(/\/$/,"");
- if(url.protocol!=="https:"||!["www.alphaxiv.org","alphaxiv.org"].includes(url.hostname)||
-    !url.pathname.startsWith("/pdf/")||!ID.test(current)||typeof message.id!=="string"||!ID.test(message.id)||
-    current.replace(/v\d+$/,"")!==message.id.replace(/v\d+$/,"")||(/v\d+$/.test(current)&&current!==message.id)){
+ const current=IperPaperCore.readerId(url.href),arxiv=IperPaperCore.paperId(url.href);
+ const matches=typeof message.id==="string"&&!!current&&(
+  arxiv?ID.test(message.id)&&IperPaperCore.base(arxiv)===IperPaperCore.base(message.id)&&(!IperPaperCore.versioned(arxiv)||arxiv===message.id):
+  current===message.id);
+ if(!matches||(!arxiv&&message.type!=="iperpaper:open-citation")){
   reply({error:"Invalid paper request."});return false;
  }
  if(message.type==="iperpaper:open-citation"){

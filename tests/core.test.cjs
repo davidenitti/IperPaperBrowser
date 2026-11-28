@@ -319,3 +319,17 @@ test("native alphaXiv exclusive publication URLs are supported without rewriting
  assert.equal(C.paperLink("https://arxiv.org/abs/2610.exponential-time-hypothesis-refutation"),null);
  assert.equal(C.nativeCitationDestination("https://www.alphaxiv.org:8443"+path,current),null);
 });
+
+test("exclusive reader identity is valid without becoming an arXiv ID",()=>{
+ const slug="2610.exponential-time-hypothesis-refutation";
+ const reader="https://www.alphaxiv.org/pdf/"+slug;
+ assert.equal(C.readerId(reader),slug);
+ assert.equal(C.paperId(reader),null);
+ assert.equal(C.readerId("https://www.alphaxiv.org/abs/"+slug),null);
+ assert.equal(C.readerId("https://example.com/pdf/"+slug),null);
+ assert.equal(C.readerId("https://www.alphaxiv.org:8443/pdf/"+slug),null);
+ assert.equal(C.readerId("https://www.alphaxiv.org/pdf/2611.11832v1"),"2611.11832v1");
+ assert.equal(C.nativeCitationDestination("/abs/"+slug,reader),null);
+ assert.equal(C.citationDestination("https://www.alphaxiv.org/pdf/"+slug,reader),null);
+ assert.equal(C.nativeCitationDestination("https://doi.org/10.1145/800157.805047",reader),"https://doi.org/10.1145/800157.805047");
+});
