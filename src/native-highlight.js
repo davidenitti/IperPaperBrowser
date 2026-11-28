@@ -108,26 +108,119 @@ const IperPaperHighlight=(()=>{
   return [...r.getClientRects()].some(box=>contains(box,x,y,3))?r.cloneRange():null;
  }
  function actionName(el){
-  const pieces=[el.getAttribute("aria-label"),el.getAttribute("title"),el.getAttribute("data-tooltip"),el.getAttribute("data-tooltip-content"),el.textContent];
-  return pieces.map(x=>String(x||"").replace(/\s+/g," ").trim()).filter(Boolean);
+  const values=[];
+  function read(node){
+   if(!node)return;
+   for(const name of ["aria-label","title","data-tooltip","data-tooltip-content","data-label","data-action","data-testid"]){
+    const value=node.getAttribute(name);
+    if(value)values.push(value);
+   }
+   for(const id of ((node.getAttribute("aria-labelledby")||"")+" "+(node.getAttribute("aria-describedby")||"")).split(/\s+/)){
+    const label=id&&node.ownerDocument.getElementById(id);
+    if(label)values.push(label.textContent);
+   }
+  }
+  read(el);
+  // Some icon-only buttons place their accessible title on the SVG or trigger wrapper.
+  for(const node of el.querySelectorAll("svg,svg title")){read(node);if(node.localName==="title")values.push(node.textContent);}
+  if(el.parentElement?.childElementCount===1)read(el.parentElement);
+  values.push(el.textContent);
+  return values.map(x=>String(x||"").replace(/\s+/g," ").trim()).filter(Boolean);
  }
  function isHighlightName(label){
-  return /^(?:(?:add|create|save)\s+(?:a\s+)?highlight|highlight(?:\s+(?:text|selection|in yellow|yellow))?|yellow highlight)$/i.test(label.trim());
+  const t=String(label||"").trim().replace(/\s*\((?:[⌘⌥⇧⌃]|ctrl|cmd|alt|shift|[a-z0-9+ -]){1,20}\)\s*$/i,"").replace(/[-_]+/g," ").trim();
+  return /^(?:(?:add|create|save|apply|make)\s+(?:a\s+)?highlight|highlight(?:\s+(?:selected text|text|selection|in yellow|yellow|button|action))?|yellow highlight|highlight selected text|highlight text button|highlighter|highlight text selection|selection highlight|selection highlight button|highlight selection button)$/i.test(t);
+ }
+ function negativeLabel(label){
+  return /(?:\b(?:remove|delete|unhighlight|undo|settings|color picker|colour picker|ask ai|ask|comment|copy|note|translate|explain|share|sign in)\b)/i.test(label.replace(/[-_]+/g," "));
+ }
+ function iconIsHighlighter(el){
+  const icons=[...el.querySelectorAll("svg,[data-icon],[data-lucide],i")];
+  for(const icon of icons){
+   const names=["class","data-icon","data-lucide","aria-label","data-testid"].map(a=>icon.getAttribute(a)||"").join(" ");
+   if(/(?:^|[\s:_-])highlighter(?:$|[\s:_-])/i.test(names))return true;
+   // Lucide Highlighter's characteristic tip and barrel, independent of CSS classes.
+   const paths=[...icon.querySelectorAll("path[d]")].map(p=>p.getAttribute("d").replace(/[\s,l]/gi,"").toLowerCase());
+   if(paths.some(p=>p==="m911-66v3h9 3-3".replace(/\s/g,"")||p==="m911-66v3h93-3")&&paths.some(p=>p.startsWith("m2212-4.64.6")))return true;
+   // Some icon systems reference an SVG symbol instead of inline paths.
+   for(const use of icon.querySelectorAll("use")){
+    if(/(?:^|[-_:#])highlighter$/i.test(use.getAttribute("href")||use.getAttribute("xlink:href")||""))return true;
+   }
+  }
+  return false;
+ }
+ function visible(doc,el){
+  if(!el||!el.isConnected||el.disabled||el.getAttribute("aria-disabled")==="true")return false;
+  const r=el.getBoundingClientRect(),style=doc.defaultView.getComputedStyle(el);
+  return !!(r.width&&r.height&&style.display!=="none"&&style.visibility!=="hidden"&&style.opacity!=="0");
+ }
+ function nearControls(doc,range){
+  const rect=range.getBoundingClientRect(),parts=[...range.getClientRects()];
+  const anchors=parts.length?[parts[0],parts.at(-1),rect]:[rect];
+  const candidates=[];
+  for(const el of doc.querySelectorAll("button,[role=button],[role=menuitem],[role=menuitemradio],[tabindex='0']")){
+   if(el.closest(".textLayer,.annotationLayer,#iperpaper-browser-preview")||!visible(doc,el))continue;
+   if(!el.matches("button,[role=button],[role=menuitem],[role=menuitemradio]")&&!el.querySelector("svg"))continue;
+   const r=el.getBoundingClientRect();
+   if(r.width>240||r.height>100||!anchors.some(a=>r.right>=a.left-160&&r.left<=a.right+160&&r.bottom>=a.top-160&&r.top<=a.bottom+160))continue;
+   const labels=actionName(el);
+   if(labels.some(negativeLabel))continue;
+   // An action can be a nested SVG trigger; prefer the actual clickable ancestor.
+   if(candidates.some(x=>x.el.contains(el)))continue;
+   const rank=labels.some(isHighlightName)?3:iconIsHighlighter(el)?2:0;
+   candidates.push({el,rank,labels});
+  }
+  return candidates;
  }
  function nativeAction(doc,range){
-  const win=doc.defaultView,rect=range.getBoundingClientRect();
-  const candidates=[];
-  for(const el of doc.querySelectorAll("button,[role=button]")){
-   if(el.closest(".textLayer,.annotationLayer,#iperpaper-browser-preview")||el.disabled||el.getAttribute("aria-disabled")==="true")continue;
-   const r=el.getBoundingClientRect(),style=win.getComputedStyle(el);
-   if(!r.width||!r.height||style.display==="none"||style.visibility==="hidden"||style.opacity==="0")continue;
-   if(r.right<rect.left-140||r.left>rect.right+140||r.bottom<rect.top-140||r.top>rect.bottom+140)continue;
-   const labels=actionName(el);
-   if(labels.some(s=>/remove|delete|unhighlight|ask|comment|copy/i.test(s)))continue;
-   if(labels.some(isHighlightName))candidates.push(el);
-   else if(!labels.length&&el.querySelector('svg.lucide-highlighter,svg[data-lucide="highlighter"],svg[data-icon="highlighter"]')&&el.closest('[role=toolbar],[role=menu],[data-radix-popper-content-wrapper]'))candidates.push(el);
+  const matches=nearControls(doc,range).filter(x=>x.rank>0);
+  if(!matches.length)return null;
+  const rank=Math.max(...matches.map(x=>x.rank));
+  const top=matches.filter(x=>x.rank===rank);
+  return top.length===1?top[0].el:null;
+ }
+ function tooltipLabels(doc,el){
+  const labels=new Map(),r=el.getBoundingClientRect();
+  for(const tip of doc.querySelectorAll('[role=tooltip],[data-radix-popper-content-wrapper],[data-state="delayed-open"],[data-state="instant-open"]')){
+   if(tip===el||tip.contains(el)||!visible(doc,tip))continue;
+   const b=tip.getBoundingClientRect(),t=String(tip.textContent||"").replace(/\s+/g," ").trim();
+   if(t&&t.length<=100&&b.width<=300&&b.height<=100&&b.right>=r.left-80&&b.left<=r.right+80&&b.bottom>=r.top-100&&b.top<=r.bottom+100)labels.set(tip,t);
   }
-  return candidates.length===1?candidates[0]:null;
+  return labels;
+ }
+ function hover(el,on){
+  if(!el.isConnected)return;
+  const win=el.ownerDocument.defaultView,r=el.getBoundingClientRect();
+  const options={bubbles:true,cancelable:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2,relatedTarget:null,pointerType:"mouse"};
+  // React/Radix tooltips commonly listen to pointermove, not mouseenter alone.
+  for(const type of on?["pointerover","pointermove","mouseover","mousemove"]:["pointerout","mouseout"]){
+   const Constructor=type.startsWith("pointer")?win.PointerEvent:win.MouseEvent;
+   if(Constructor)el.dispatchEvent(new Constructor(type,options));
+  }
+ }
+ async function waitForAction(doc,range,sameSelection,previous){
+  const win=doc.defaultView,wait=ms=>new Promise(resolve=>win.setTimeout(resolve,ms));
+  const deadline=win.performance.now()+2600,probed=new Set();
+  while(sameSelection()&&win.performance.now()<deadline){
+   const action=nativeAction(doc,range);if(action)return action;
+   // Probe only newly shown, small icon controls near the selected text.
+   // Never guess a button based on its order or color.
+   const candidate=nearControls(doc,range).find(x=>!x.rank&&!previous.has(x.el)&&!probed.has(x.el)&&x.el.querySelector("svg")&&x.labels.every(t=>t.length<=30));
+   if(!candidate){await wait(60);continue;}
+   const el=candidate.el;probed.add(el);
+   const before=tooltipLabels(doc,el);
+   hover(el,true);
+   let match=false;
+   for(let i=0;i<9&&sameSelection()&&win.performance.now()<deadline;i++){
+    await wait(60);
+    const labels=actionName(el),tips=[...tooltipLabels(doc,el)].filter(([tip,t])=>before.get(tip)!==t).map(([,t])=>t);
+    if([...labels,...tips].some(negativeLabel))break;
+    if(labels.some(isHighlightName)||tips.some(isHighlightName)){match=true;break;}
+   }
+   hover(el,false);
+   if(match&&sameSelection()&&visible(doc,el))return el;
+  }
+  return null;
  }
  function install(doc,enabled){
   const win=doc.defaultView;let pending=0,snapshot=null;
@@ -152,6 +245,7 @@ const IperPaperHighlight=(()=>{
    if(!range)return;
    const selection=doc.getSelection();if(!selection)return;
    e.preventDefault();e.stopImmediatePropagation();
+   const previous=new Set(nearControls(doc,range).map(x=>x.el));
    selection.removeAllRanges();selection.addRange(range);
    const token=++pending,route=win.location.href;
    const sameSelection=()=>token===pending&&enabled()&&win.location.href===route&&layer.isConnected&&selection.rangeCount===1&&!selection.isCollapsed&&
@@ -164,18 +258,15 @@ const IperPaperHighlight=(()=>{
     const target=range.endContainer.parentElement||layer;
     const box=range.getBoundingClientRect();
     target.dispatchEvent(new win.MouseEvent("mouseup",{bubbles:true,cancelable:true,button:0,buttons:0,clientX:Math.round(box.right),clientY:Math.round(box.bottom)}));
-    const deadline=win.performance.now()+1200;
-    function attempt(){
+    waitForAction(doc,range,sameSelection,previous).then(action=>{
      if(!sameSelection())return;
-     const action=nativeAction(doc,range);
      if(action){pending++;action.click();return;}
-     if(win.performance.now()<deadline)win.setTimeout(attempt,60);
-     else console.debug("IperPaperBrowser: sentence selected; use alphaXiv's native Highlight action if it appears.");
-    }
-    attempt();
+     console.debug("IperPaperBrowser: native Highlight control not identified; use the selection toolbar.");
+    }).catch(()=>{});
+
    },0);
   },{capture:true});
  }
- return {sentence,rangeAt,selectedAt,isHighlightName,nativeAction,install};
+ return {sentence,rangeAt,selectedAt,isHighlightName,negativeLabel,iconIsHighlighter,nativeAction,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;
