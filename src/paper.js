@@ -2,7 +2,17 @@
 const IperPaperPaper=(()=>{
  const C=IperPaperCore;
  const selectors={figure:".ltx_figure",table:".ltx_table",equation:".ltx_equation,.ltx_equationgroup"};
- const all=Object.values(selectors).join(",");
+ const statementSelector=".ltx_theorem,.ltx_theorem_theorem,.ltx_theorem_lemma,.ltx_theorem_proposition,.ltx_theorem_corollary,.ltx_theorem_definition";
+ const statementKey=k=>/^(theorem|lemma|proposition|corollary|definition):/.test(k||"");
+ const all=Object.values(selectors).concat(statementSelector).join(",");
+ function statementLabel(el){
+  const headings=el.querySelectorAll(".ltx_title_theorem,.ltx_title,.ltx_tag_theorem,h1,h2,h3,h4,h5,h6");
+  for(const heading of headings){
+   if(heading.closest(statementSelector)!==el)continue;
+   const k=C.typed(heading.textContent);if(statementKey(k))return k;
+  }
+  return null;
+ }
  const tags={figure:".ltx_tag_figure",table:".ltx_tag_table",equation:".ltx_tag_equation"};
  function parse(html,url){
   // Template contents are inert; no remote script, image or stylesheet executes here.
@@ -23,6 +33,11 @@ const IperPaperPaper=(()=>{
     }
    }
   }
+  // Numbered statements use a theorem environment even for lemmas and
+  // propositions. Read the actual heading, not a proof or section number.
+  for(const el of doc.querySelectorAll(statementSelector)){
+   const k=statementLabel(el);if(k)add(k,el);
+  }
   // LaTeXML can place several numbered rows in a single equationgroup.
   // Bind each equation tag to the closest actual numbered row instead of
   // treating the whole group as the target of every reference.
@@ -41,6 +56,11 @@ const IperPaperPaper=(()=>{
    let id;try{id=decodeURIComponent(a.getAttribute("href").slice(1));}catch{continue;}
    const target=doc.getElementById(id),el=target?.closest(all);
    if(!el)continue;
+   if(el.matches(statementSelector)){
+    const k=statementLabel(el),typed=C.typed(a.textContent),n=C.label(a.textContent);
+    if(k&&(!typed||typed===k)&&(!n||n===k.split(":")[1]))add(k,el);
+    continue;
+   }
    const kind=Object.keys(selectors).find(k=>el.matches(selectors[k]));
    const typed=C.typed(a.textContent),n=C.label(a.textContent);
    if(typed&&typed.startsWith(kind+":"))add(typed,el);
@@ -213,12 +233,15 @@ const IperPaperPaper=(()=>{
    if(node.nodeType!==1)return;
    if(kind==="equation"&&node.matches(".ltx_tag_equation,.ltx_eqn_eqno"))return;
    const math=node.namespaceURI===mathNS;
-   const tag=kind==="table"&&!math?tableTag(node):node.localName.toLowerCase();
+   const statement=/^(theorem|lemma|proposition|corollary|definition)$/.test(kind);
+   const heading=statement&&node.matches(".ltx_title_theorem,.ltx_title,h1,h2,h3,h4,h5,h6");
+   const tag=heading?"p":kind==="table"&&!math?tableTag(node):node.localName.toLowerCase();
    if(useKaTeX&&math&&tag==="math"&&typeof IperPaperMath!=="undefined"&&IperPaperMath.render(node,parent,node.getAttribute("display")==="block"))return;
    if(node.namespaceURI===svgNS&&tag==="svg"){const safe=safeSvg(node);if(safe)parent.append(safe);return;}
    if(forbidden.has(tag)||(math&&!mathTags.has(tag)))return;
    if(!math&&!htmlTags.has(tag)){for(const child of node.childNodes)clone(child,parent);return;}
    const out=math?document.createElementNS(mathNS,tag):document.createElement(tag);
+   if(heading)out.style.fontWeight="bold";
    if(math){
     for(const a of node.attributes)if(mathAttrs.has(a.name))out.setAttribute(a.name,a.value.slice(0,300));
     if(tag==="math"&&!node.children.length&&node.getAttribute("alttext"))out.textContent=node.getAttribute("alttext");

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 beta
+
+- Support linked theorems, lemmas, propositions, corollaries and definitions, including section-style numbering such as Theorem 4.2 in arXiv:2605.26647. Preserve statement text, lists and mathematical notation without including the proof or adjacent section.
+
 ## 0.2.2 beta
 
 - Resolve figure assets against the exact same-paper revision identified by HTML metadata or the printed arXiv header (including HiT Figure 4).

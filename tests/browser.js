@@ -120,3 +120,10 @@ const hitFigure='<div>arXiv:2611.22962v1 [cs.CV] 17 Nov 2026</div><figure class=
 const hitIndex=IperPaperPaper.parse(hitFigure,"https://arxiv.org/html/2611.22962/");
 const hitPreview=IperPaperPaper.preview(hitIndex.resolve("figure:4"),hitIndex.url,"figure");
 if(hitPreview.querySelector("img")?.src!=="https://arxiv.org/html/2611.22962v1/hit-visual-groups.png")throw Error("HiT figure 4 revision resolution regression");
+
+const thmSource='<section class="ltx_section"><h3>4.2 Expressive Separation</h3><div class="ltx_theorem ltx_theorem_theorem" id="Thm2"><h6 class="ltx_title ltx_title_theorem">Theorem 4.2 (Strict expressive hierarchy).</h6><div class="ltx_para"><p>Consider <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>d</mi><mo>≥</mo><mn>2</mn></math>.</p><ul><li>First claim.</li><li>Second claim.</li></ul></div></div><div class="ltx_theorem ltx_theorem_lemma"><h6 class="ltx_title_theorem">Lemma 4.2.</h6><p>Different statement.</p></div><div class="ltx_proof"><h6>Proof of Theorem 4.2</h6><p>Proof only.</p></div><a href="#Thm2">4.2</a></section>';
+const thmIndex=IperPaperPaper.parse(thmSource,"https://arxiv.org/html/2605.26647v1/");
+const thmTarget=thmIndex.resolve("theorem:4.2");
+if(!thmTarget||thmTarget.id!=="Thm2"||!thmIndex.resolve("lemma:4.2"))throw Error("Theorem resolution failed");
+const thmPreview=IperPaperPaper.preview(thmTarget,thmIndex.url,"theorem");
+if(!thmPreview.querySelector("math")||thmPreview.querySelectorAll("li").length!==2||thmPreview.textContent.includes("Proof only."))throw Error("Theorem preview lost content or included proof");

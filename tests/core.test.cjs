@@ -253,3 +253,22 @@ test("HTML metadata can identify the revision but never another paper",()=>{
  assert.equal(C.htmlAssetBase("https://arxiv.org/html/2611.22962/",["2611.22962v1","2611.22962v2"]),"https://arxiv.org/html/2611.22962/");
  assert.equal(C.htmlAssetBase("https://arxiv.org/html/2611.22962v2/",["2611.22962v1"]),"https://arxiv.org/html/2611.22962v2/");
 });
+
+test("numbered theorem references are recognized from PDF context",()=>{
+ assert.equal(C.resolveLink("4.2","#page=7","The proof of Theorem 4.2 is deferred"),"theorem:4.2");
+ assert.equal(C.resolveLink("4.2","","The proof of Theorem 4.2 is deferred",["4.2"],true),"theorem:4.2");
+ assert.equal(C.resolveLink("4.2","#thm.4.2",""),"theorem:4.2");
+ assert.equal(C.resolveLink("4.2","#page=7","Section 4.2"),null);
+ assert.equal(C.resolveLink("4.2","#section.4.2","Theorem 4.2"),null);
+ assert.equal(C.resolveLink("4.2","#page=7","Theorem 4.2.1"),null);
+ assert.equal(C.resolveLink("4.2","#page=7","Theorem 4.2."),"theorem:4.2");
+ assert.equal(C.resolveLink("[4]","#cite.foo","Theorem 4"),null);
+});
+test("other mathematical statements keep distinct types",()=>{
+ assert.equal(C.typed("Lemma 4.2 (Auxiliary claim)."),"lemma:4.2");
+ assert.equal(C.typed("Proposition 8.9."),"proposition:8.9");
+ assert.equal(C.typed("Corollary 3.1"),"corollary:3.1");
+ assert.equal(C.typed("Definition 2.3"),"definition:2.3");
+ assert.equal(C.resolveLink("4.2","#lemma.4.2","Theorem 4.2",["Theorem 4.2"]),null);
+ assert.deepEqual(C.citationKeys("4","#theorem.4","Theorem 4"),[]);
+});
