@@ -14,7 +14,7 @@ The [Build Firefox Extension](https://github.com/davidenitti/IperPaperBrowser/ac
 
 After a successful run, download the **IperPaperBrowser-Firefox** artifact and extract its outer ZIP. Upload the extension ZIP inside it to the [Mozilla Add-on Developer Hub](https://addons.mozilla.org/developers/) for signing. The artifact is unsigned and retained for 30 days; the workflow neither submits to Mozilla nor publishes an add-on. Increase the manifest version before submitting an updated version to Mozilla.
 
-## Installation
+## Temporary Installation
 
 Download the repository using **Code → Download ZIP**, then extract it, or clone it:
 
@@ -23,7 +23,6 @@ git clone https://github.com/davidenitti/IperPaperBrowser.git
 cd IperPaperBrowser
 ```
 
-If the repository is private, sign in with an authorized GitHub account. No dependencies or compilation are required.
 
 ### Firefox (desktop, 121+)
 
@@ -54,40 +53,6 @@ The site owns the annotation and its color, persistence, synchronization and del
 If right-click still opens only the selection toolbar, open the extension popup and choose **Identify highlight icon**. Right-click a new sentence, then manually click the actual native Highlight icon once (do not click another toolbar action). The extension learns the icon's SVG geometry from that trusted click and uses it for subsequent right-clicks. Only static icon geometry and settings are stored, not annotations or selected text. Use **Reset** if alphaXiv changes its icon. If the learned control is ambiguous or missing, the native toolbar remains available. The adapter dispatches a normal pointer/mouse/click event sequence and stops if the selection is consumed.
 
 The native toolbar integration is experimental: alphaXiv's live authenticated UI and server persistence have not been verified. Selection is currently restricted to a single rendered page; complex equations, columns and unusual text ordering may require manual selection.
-
-## Try it on alphaXiv
-
-External citation regression: [HiT](https://www.alphaxiv.org/pdf/2611.22962), page 3, citation [4], references `https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1`. Explicit URLs in native reference cards and bibliographies can open directly in a new tab, including non-arXiv resources. A dedicated resolver matches the clicked number against the visible `[n]` bibliography entry in alphaXiv's generic Reference card, including placeholder-SVG cards without paper metadata. The current paper (including other versions) is rejected as a citation destination. No URL is hardcoded in the resolver. Live browser verification is pending.
-
-Citation-click regression: [HiT](https://www.alphaxiv.org/pdf/2611.22962), page 6, citation [20], should open a new tab with [Dynamic Chunking](https://www.alphaxiv.org/pdf/2507.07955). The extension captures the active native citation card before pointerdown can dismiss it and handles clicks at window capture. If no direct arXiv destination is exposed, it may query the public arXiv API by the visible citation title on click and requires an exact, unique title match. If resolution fails, the extension does not activate a native paper button that might replace the current tab. Resolved destinations always open in a new foreground tab, preserving the original paper and its reading position. The extra export.arxiv.org host permission is used only for this lookup. No citation-specific mapping is hardcoded; live browser verification remains pending.
-
-Figure 10 regression: [HiT (2611.22962)](https://www.alphaxiv.org/pdf/2611.22962). Images may now use same-paper versioned paths, lazy-loading attributes or picture sources. If direct raster image loading fails, the extension can retry through its background context. Missing artwork still falls back to a crop of an already-rendered PDF page where available.
-
-Clicking a PDF citation with an unambiguous linked bibliography destination opens that paper in a new tab (alphaXiv PDF for arXiv papers, otherwise an explicit external reference URL). Native citation hover cards remain unchanged. Ambiguous/unresolved citations and modified clicks retain native behavior. HTML may be prefetched for this purpose; live verification of citation navigation is pending.
-
-Table layout regression: [HiT (2611.22962)](https://www.alphaxiv.org/pdf/2611.22962), page 11, Table 5. The preview should retain four columns and four data rows, rather than flattening the table into a line. Class-based LaTeXML table structures are normalized into actual HTML tables, and display roles and viewport width are explicitly constrained. Very wide tables can scroll horizontally within the tooltip. Live verification of this paper is pending.
-
-Table regression: [DINOv3](https://www.alphaxiv.org/pdf/2508.10104), Table 6 (video classification). Table previews preserve supported LaTeXML alignment, cell spans, border rules, font emphasis and inline colors instead of using a generic grid. Table defaults are explicitly applied during DOM reconstruction: semantic HTML header cells do not automatically become bold, and borders are drawn only when specified by supported source formatting. Explicit author emphasis is retained. The original source stylesheets are not injected. Table typography and layout remain a reconstruction, not an exact PDF crop; conversion may omit original styling.
-
-Equation regression: [2611.14383](https://www.alphaxiv.org/pdf/2611.14383), page 4, Equation 2 and Equation 3. Numbered rows within an equation group are indexed individually. Small native numeric labels matching an active IperPaper preview are suppressed when identifiable; citation cards remain untouched. This regression still needs live verification.
-
-Regression case: hover both Figure 2 and Figure 3 in [DINOv3](https://www.alphaxiv.org/pdf/2508.10104), Figure 2. Some LaTeXML conversions expose captions without ordinary image links. The extension preserves allowlisted inline SVG and tries an approximate crop from a rendered PDF page containing the matching figure caption. If the destination page has not been rendered, click the original link first, then return and retry. Successful PDF crop previews omit technical source, crop and page labels; unavailable artwork is still reported. PDF crop boundaries remain approximate. PDF figure previews now trim blank margins, display the artwork at a viewport-aware size, and omit repeated subfigure labels from the HTML. The complete main caption is always displayed without truncation or expand/collapse controls. Long captions may require scrolling within the viewport-constrained tooltip.
-
-Open [RT-DETR (2304.08069)](https://www.alphaxiv.org/pdf/2304.08069). Wait for the PDF to render, then hover an existing linked Figure 4, Equation (1), or Table 1. The extension attempts to match the visible link label to the corresponding target in arXiv's structured HTML. Click the original link as usual to navigate. Move onto the preview to scroll larger tables, and press Escape to dismiss.
-
-Also hover the author/year citation (Vo et al., 2024) in DINOv3: only alphaXiv's native card should appear. This is a manual smoke-test procedure, not a claim that the live viewer has been validated.
-
-If nothing appears, check the toolbar toggle, verify the extension is enabled on alphaXiv, and inspect the viewer in DevTools:
-
-```js
-console.table({
-  pages: document.querySelectorAll(".page, [data-page-number]").length,
-  textSpans: document.querySelectorAll(".textLayer span").length,
-  links: document.querySelectorAll(".annotationLayer a, .linkAnnotation a, [data-annotation-id] a").length
-});
-```
-
-If a permission prompt appears, allow access to arxiv.org and alphaXiv. If no text or link layers are detected, open a GitHub issue with browser version, paper URL, and diagnostic counts. Do not include login tokens or private browsing data.
 
 ## How it works
 
