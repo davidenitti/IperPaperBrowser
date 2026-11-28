@@ -6,12 +6,37 @@ An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF
 
 ## Features
 
-- Hover linked theorems, lemmas, propositions, corollaries and definitions to preview their statements, including mathematical notation, when structured arXiv HTML is available.
+### Figure previews
 
-- Hover linked figures, tables and equations for previews reconstructed from arXiv HTML. Equations use bundled KaTeX when supported, otherwise MathML.
-- Figures can fall back to approximate crops of already-rendered PDF pages.
-- Click a resolvable citation to open the cited paper or external reference in a new tab. Native citation hover cards remain unchanged.
-- Right-click a sentence or selection to create an alphaXiv highlight through its native Note → Save note interface. Numbered single-row equations may also work.
+Hover a linked figure reference to see its artwork and full caption without leaving the current page. If the HTML artwork is unavailable, the extension can fall back to an approximate crop of an already-rendered PDF page.
+
+![Figure preview in alphaXiv showing the grouping diagram and caption for Figure 3 of HiT](docs/screenshots/figure-preview.png)
+
+*Example: Figure 3 in [HiT](https://www.alphaxiv.org/pdf/2611.22962).*
+
+### Equation previews
+
+Hover a linked equation number to display the corresponding mathematical expression. Equations are rendered using locally bundled KaTeX when supported, with MathML as a fallback.
+
+![Equation 1 displayed in an alphaXiv hover preview, showing an energy-based model and its partition function](docs/screenshots/equation-preview.png)
+
+*Example: an energy-based model equation displayed without leaving the current paragraph.*
+
+### Table previews
+
+Hover linked table references to inspect their contents and captions reconstructed from arXiv HTML.
+
+### Theorem and statement previews
+
+Hover linked theorems, lemmas, propositions, corollaries and definitions to preview their statements, including mathematical notation, when structured arXiv HTML is available.
+
+### Citation navigation
+
+Click a resolvable citation to open the cited paper or external reference in a new tab. Native alphaXiv citation hover cards remain unchanged.
+
+### Native highlighting
+
+Right-click a sentence or selection to create an alphaXiv highlight through its native Note → Save note interface. Numbered single-row equations may also work. Highlights are managed by alphaXiv; detected overlapping highlights are skipped.
 
 ## Installation
 
