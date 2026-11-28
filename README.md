@@ -2,7 +2,7 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.0 beta** · Firefox 140+ and Chrome 121+.
+**Version 0.2.0 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
 
@@ -37,7 +37,7 @@ Reload the extension and refresh alphaXiv after updating the source. The codebas
 
 Open the extension popup and enable **reference previews and citation links** to allow on-demand arXiv requests. This setting is off by default, including after updating from 0.1.x. Highlighting has a separate setting and does not require arXiv requests.
 
-Hover linked equations, figures or tables; Escape dismisses the preview. Ordinary links retain native navigation. Resolvable citations are opened in a new foreground tab. If a citation lookup or tab opening fails, a message appears; click the same citation again within 30 seconds to allow alphaXiv's original navigation.
+Hover linked equations, figures or tables; Escape dismisses the preview. Ordinary links retain native navigation. Resolvable citations are opened in a new foreground tab. Citation lookup may request the paper's bibliography on demand. If a citation lookup or tab opening fails, a message appears; click the same citation again within 30 seconds to allow alphaXiv's original navigation.
 
 Right-click selectable text to select the sentence and attempt to save an empty native note using alphaXiv's current highlight color. Right-click a selection to highlight just that text. If the save control is unavailable, use the native toolbar manually. Shift+right-click keeps the browser context menu.
 

@@ -304,12 +304,8 @@ const IperPaperHighlight=(()=>{
    if(!visible(doc,el))continue;
    if([...el.getClientRects()].some(r=>r.width>0&&r.height>0&&contains(r,x,y,1)))hits.add(el);
   }
-  let candidates=[...hits].filter(el=>![...hits].some(other=>other!==el&&el.contains(other)));
-  if(candidates.length>1){
-   const ids=new Set(candidates.map(annotationIdentity));
-   if(ids.size===1&&![...ids].includes(null))candidates=candidates.slice(0,1);
-  }
-  return candidates.length===1?candidates[0]:null;
+  return hits.size>0;
+
  }
  function install(doc,enabled){
   const win=doc.defaultView;let pending=0,snapshot=null;

@@ -4,7 +4,7 @@ IperPaperBrowser is an independent extension for alphaXiv. It has no project-ope
 
 ## Data used and transmitted
 
-Reference previews and citation links are disabled until enabled in the extension popup. With this setting enabled, hovering a linked figure, table or equation can request the public arXiv identifier of the current paper from https://arxiv.org/html/. Figures can request same-paper assets from arxiv.org. Clicking a citation may send its visible title to https://export.arxiv.org/api/query for an exact match. Requests use no credentials or referrer. arXiv receives ordinary connection information such as IP addresses and may retain logs under its own policies. External citation navigation opens the destination website in a new browser tab, subject to that site's privacy practices.
+Reference previews and citation links are disabled until enabled in the extension popup. With this setting enabled, hovering a linked figure, table or equation can request the public arXiv identifier of the current paper from https://arxiv.org/html/. Figures can request same-paper assets from arxiv.org. Clicking a citation may send its visible title to https://export.arxiv.org/api/query for an exact match, or request the current paper's HTML to resolve its bibliography. Requests use no credentials or referrer. arXiv receives ordinary connection information such as IP addresses and may retain logs under its own policies. External citation navigation opens the destination website in a new browser tab, subject to that site's privacy practices.
 
 The extension reads PDF text and link geometry locally. Right-click highlighting uses the alphaXiv page's own selection and note controls. AlphaXiv handles account authentication and annotation persistence; the extension does not send highlight text to arXiv, invoke a private annotation API, or store highlights independently.
 
@@ -14,6 +14,6 @@ The reference-feature and native-highlight settings are stored locally. Paper HT
 
 ## Permissions
 
-Storage is used for settings. Content scripts run on alphaXiv. Host access to arxiv.org and export.arxiv.org is used for previews and citation lookup. Firefox declares browsing activity and website content transmission because the public paper ID and cited title can leave the browser. Firefox 140+ supports the built-in consent prompt; the popup additionally controls actual reference-feature use.
+Storage is used for settings. Content scripts run on alphaXiv. Host access to arxiv.org and export.arxiv.org is used for previews and citation lookup. Firefox declares browsing activity and website content transmission because the public paper ID and cited title can leave the browser. Firefox 142+ supports the built-in consent prompt; the popup additionally controls actual reference-feature use.
 
 Questions or issues: https://github.com/davidenitti/IperPaperBrowser/issues

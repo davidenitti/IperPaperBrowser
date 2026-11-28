@@ -408,12 +408,15 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
     if(!intent||!intent.destination)intent=snapshot.destination||snapshot.title||snapshot.action?snapshot:intent;
    }
   }
-  if(!intent||!intent.id||!intent.destination&&!intent.title)return;
+  if(!intent||!intent.id||!intent.destination&&!intent.title&&!intent.keys.length)return;
   e.preventDefault();e.stopImmediatePropagation();
   if(intent.destination){openCitation(intent.destination,intent);return;}
   // Use exact-title arXiv lookup only on a user click; never guess a paper.
   (async()=>{
-   const dest=intent.title&&intent.id?await searchTitle(intent.title,intent.id):null;
+   let dest=intent.title?await searchTitle(intent.title,intent.id):null;
+   if(!dest&&intent.keys.length&&enabled&&location.href===intent.route){
+    try{const index=await loadPaper(intent.id);dest=index.citation(intent.keys);}catch{}
+   }
    if(location.href!==intent.route||!enabled)return;
    const safe=C.citationDestination(dest,intent.route);
    if(safe)openCitation(safe,intent);else citationFailed(intent);

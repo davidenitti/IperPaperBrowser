@@ -1,0 +1,17 @@
+# Browser-store reviewer notes
+
+## Source and build
+
+The checked-in JavaScript is the extension source, with no transpilation or bundling step. The only third-party minified library is the local KaTeX 0.19.1 distribution, whose source is available at https://github.com/KaTeX/KaTeX/tree/v0.19.1 and whose MIT license is included in vendor/katex/LICENSE. The generated src/katex-style.js contains local KaTeX styles and the font inventory. The packaged icons are original project artwork.
+
+The Firefox packaging workflow copies runtime files into a temporary directory, removes the Chrome-only service_worker and minimum_chrome_version keys from the copied manifest, then uses Mozilla web-ext to lint and build. No secrets or remote execution are needed. See .github/workflows/build-firefox.yml.
+
+## Network and HTML handling
+
+Reference features require explicit opt-in in the popup. The extension fetches arXiv HTML and same-paper images only when a reference is used, or queries export.arxiv.org for a clicked citation's title. The background script validates sender, paper ID, and permitted destinations. It checks the opt-in before making requests.
+
+The linter may report UNSAFE_VAR_ASSIGNMENT at src/paper.js where fetched HTML is assigned to a detached HTML template. Template contents are inert and never inserted into the live page. The preview code rebuilds only allowed HTML, MathML and SVG elements, with restricted attributes and same-paper image URLs. Scripts, stylesheets, handlers, forms and arbitrary remote markup are not inserted. KaTeX uses trust:false, bounded expansion and bounded input length.
+
+## Testing
+
+Run node --test tests/*.test.cjs. For manual checks, enable reference previews in the extension popup, open an alphaXiv PDF and hover a linked figure, equation or table. Click a resolvable citation. Right-click a sentence to use the native Note / Save note composer. Automatic deletion is disabled; remove annotations through alphaXiv itself. Live site compatibility is experimental.
