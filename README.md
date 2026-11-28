@@ -2,9 +2,11 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.2 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
+**Version 0.2.3 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
+
+- Hover linked theorems, lemmas, propositions, corollaries and definitions to preview their statements, including mathematical notation, when structured arXiv HTML is available.
 
 - Hover linked figures, tables and equations for previews reconstructed from arXiv HTML. Equations use bundled KaTeX when supported, otherwise MathML.
 - Figures can fall back to approximate crops of already-rendered PDF pages.
@@ -37,7 +39,7 @@ Reload the extension and refresh alphaXiv after updating the source. The codebas
 
 **Reference previews and citation links** are enabled by default, subject to Firefox's required installation consent. Opening an alphaXiv PDF prefetches its arXiv HTML and caches the result for fast previews. Disable reference features in the popup to stop new requests. Highlighting has a separate setting, enabled by default, and does not require arXiv requests. Existing explicit opt-outs are respected.
 
-Hover linked equations, figures or tables; Escape dismisses the preview. Ordinary links retain native navigation. Resolvable citations are opened in a new foreground tab. Citation lookup may request the paper's bibliography on demand. If a citation lookup or tab opening fails, a message appears; click the same citation again within 30 seconds to allow alphaXiv's original navigation.
+Hover linked equations, figures, tables or mathematical statements; Escape dismisses the preview. Ordinary links retain native navigation. Resolvable citations are opened in a new foreground tab. Citation lookup may request the paper's bibliography on demand. If a citation lookup or tab opening fails, a message appears; click the same citation again within 30 seconds to allow alphaXiv's original navigation.
 
 Right-click selectable text to select the sentence and attempt to save an empty native note using alphaXiv's current highlight color. Right-click a selection to highlight just that text. If the save control is unavailable, use the native toolbar manually. Shift+right-click keeps the browser context menu.
 

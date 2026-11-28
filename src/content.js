@@ -209,7 +209,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    if(!active())return;
    target=index.resolve(key);
    if(target){
-    const useKaTeX=kind==="equation"&&await IperPaperMath.ready();
+    const useKaTeX=/^(equation|theorem|lemma|proposition|corollary|definition)$/.test(kind)&&await IperPaperMath.ready();
     if(!active())return;
     fragment=P.preview(target,index.url,kind,useKaTeX);
     const artwork=await P.prepareArtwork(fragment,12000,url=>fetchAsset(url,id));
@@ -251,7 +251,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   const {text,context}=textFor(link);
   const key=C.resolveLink(text,href,context,metadata(link),link.matches(".linkAnnotation,[data-annotation-id][role=link]")||!!link.closest(".annotationLayer"));
   // Only augment references not already handled by alphaXiv.
-  if(!key||! /^(figure|table|equation):/.test(key)){if(current)close();return;}
+  if(!key||! /^(figure|table|equation|theorem|lemma|proposition|corollary|definition):/.test(key)){if(current)close();return;}
   close();current=link;const id=versionedId();if(!id){close();return;}
   // Start loading during the hover delay, without revealing a loading card.
   loadPaper(id).catch(()=>{});
