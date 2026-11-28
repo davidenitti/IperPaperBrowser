@@ -261,54 +261,69 @@ const IperPaperHighlight=(()=>{
  }
  // Read existing highlights from the site's DOM. No shadow annotations,
  // saved rectangles or private API calls.
- const HIGHLIGHT_SELECTOR='[data-highlight-id],[data-highlight],[data-annotation-type="highlight" i],[data-type="highlight" i],[data-testid*="highlight" i],.highlightAnnotation,.highlightEditor,.highlight-layer .highlight,.highlightLayer .highlight,[class*="highlight" i][data-annotation-id],[class*="highlight" i][data-note-id],[data-note-id],[data-annotation-id]';
- function coloredMark(el){
-  const style=el.ownerDocument.defaultView.getComputedStyle(el);
-  const c=[style.backgroundColor,style.fill].filter(Boolean);
-  return c.some(raw=>{
-   const m=raw.match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\s*\)$/);
-   return m&&Number(m[4]??1)>0&&Math.max(...m.slice(1,4).map(Number))-Math.min(...m.slice(1,4).map(Number))>25;
-  });
+ // Existing marks may have no annotation ID and be pointer-transparent.
+ const HIGHLIGHT_SELECTOR='[data-highlight-id],[data-highlight],[data-annotation-type="highlight" i],[data-type="highlight" i],[data-testid*="highlight" i],.highlightAnnotation,.highlightEditor,[class*="highlight" i],[data-note-id],[data-annotation-id],mark';
+ const COLOR_SELECTOR='[style],[fill],svg rect,svg path';
+ function coloredValue(raw){
+  const c=String(raw||"").trim().toLowerCase();
+  const m=c.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/);
+  return !!(m&&Number(m[4]??1)>0&&Math.max(...m.slice(1,4).map(Number))-Math.min(...m.slice(1,4).map(Number))>25);
  }
- function eligibleMark(el){
-  if(el.closest(".linkAnnotation,.textLayer,[data-annotation-type='link'],[data-type='link']")&&!el.hasAttribute("data-highlight-id"))return false;
-  const labels=[el.getAttribute("class"),el.getAttribute("data-testid"),el.getAttribute("data-type"),el.getAttribute("data-annotation-type"),el.getAttribute("aria-label")].filter(Boolean).join(" ");
-  if(/\b(?:link|bookmark|citation|toolbar|button|menu)\b/i.test(labels)&&!/\bhighlight\b/i.test(labels))return false;
-  if(el.hasAttribute("data-highlight-id")||el.hasAttribute("data-highlight")||/highlight/i.test(labels))return true;
-  return !!annotationIdentity(el)&&(coloredMark(el)||[...el.querySelectorAll("div,span,rect,path")].slice(0,30).some(coloredMark));
+ function rectOverlap(a,b){
+  const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+  return w>Math.min(2,(a.right-a.left)*.35,(b.right-b.left)*.35)&&h>Math.min(2,(a.bottom-a.top)*.35,(b.bottom-b.top)*.35);
  }
- function reportRemoval(code){
-  // Non-persistent and contains no paper text or annotation identifiers.
-  console.info("IperPaperBrowser highlight toggle:",code);
-  document.documentElement.setAttribute("data-iperpaper-highlight-status",code);
- }
-
- function annotationIdentity(el){
-  for(const name of ["data-highlight-id","data-annotation-id","data-note-id"]){
-   const value=el.getAttribute(name);
-   if(value)return name+":"+value;
+ function markRects(doc,layer,lines){
+  const page=layer.closest(PAGE);if(!page)return [];
+  const pageRect=page.getBoundingClientRect(),out=[];
+  const maxHeight=Math.max(24,...lines.map(l=>l.bottom-l.top));
+  const candidates=new Set([...page.querySelectorAll(HIGHLIGHT_SELECTOR),...page.querySelectorAll(COLOR_SELECTOR)]);
+  for(const el of candidates){
+   if(el===layer||!el.isConnected||el.closest(".linkAnnotation,[role=link],[data-annotation-type='link'],[data-type='link'],[role=toolbar],[role=dialog],#iperpaper-browser-preview"))continue;
+   if(el.matches("svg,g,text,tspan,canvas,img,input,textarea"))continue;
+   const label=[el.getAttribute("class"),el.getAttribute("data-testid"),el.getAttribute("data-type"),el.getAttribute("data-annotation-type"),el.getAttribute("aria-label")].filter(Boolean).join(" ");
+   if(/\b(?:link|bookmark|citation|toolbar|menu)\b/i.test(label)&&!/highlight/i.test(label))continue;
+   const own=el.hasAttribute("data-highlight-id")||el.hasAttribute("data-highlight")||el.localName==="mark"||/highlight/i.test(label);
+   const style=doc.defaultView.getComputedStyle(el);
+   if(style.display==="none"||style.visibility==="hidden"||Number(style.opacity||1)===0)continue;
+   const colored=coloredValue(style.backgroundColor)||(el.namespaceURI==="http://www.w3.org/2000/svg"&&coloredValue(style.fill)&&Number(style.fillOpacity||1)>0);
+   if(!own&&!colored)continue;
+   if(!own&&el.closest(".textLayer")&&!el.matches("span,mark"))continue;
+   for(const r of el.getClientRects()){
+    const w=r.right-r.left,h=r.bottom-r.top;
+    if(w<2||h<2||w>pageRect.width+2||h>maxHeight*2.2)continue;
+    if(lines.some(l=>rectOverlap(l,r)))out.push(r);
+   }
   }
-  return null;
+  return out;
  }
  function nativeHighlightAt(doc,layer,x,y){
-  const page=layer.closest(PAGE);if(!page)return null;
-  const hits=new Set();
-  for(const el of doc.elementsFromPoint(x,y)){
-   if(el.closest("#iperpaper-browser-preview"))return null;
-   const candidate=el.closest(HIGHLIGHT_SELECTOR);
-   if(candidate&&page.contains(candidate)&&eligibleMark(candidate))hits.add(candidate);
-  }
-  // Some PDF annotation layers are not pointer-interactive.
-  for(const el of page.querySelectorAll(HIGHLIGHT_SELECTOR)){
-   if(!eligibleMark(el))continue;
-   if(!visible(doc,el))continue;
-   if([...el.getClientRects()].some(r=>r.width>0&&r.height>0&&contains(r,x,y,1)))hits.add(el);
-  }
-  return hits.size>0;
-
+  return markRects(doc,layer,[{left:x-2,right:x+2,top:y-2,bottom:y+2}]).length>0;
+ }
+ function rangeOverlapsHighlight(doc,layer,range){
+  const lines=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+  return lines.length>0&&markRects(doc,layer,lines).length>0;
+ }
+ function rangesOverlap(a,b){
+  if(!a.startContainer.isConnected||!a.endContainer.isConnected)return false;
+  try{
+   const aStart=a.cloneRange(),aEnd=a.cloneRange(),bStart=b.cloneRange(),bEnd=b.cloneRange();
+   aStart.collapse(true);aEnd.collapse(false);bStart.collapse(true);bEnd.collapse(false);
+   return aStart.compareBoundaryPoints(0,bEnd)<0&&aEnd.compareBoundaryPoints(0,bStart)>0;
+  }catch{return false;}
+ }
+ function reportRemoval(code){
+  console.debug("IperPaperBrowser highlight:",code);
+  document.documentElement.setAttribute("data-iperpaper-highlight-status",code);
  }
  function install(doc,enabled){
   const win=doc.defaultView;let pending=0,snapshot=null;
+  const recentlySaved=new WeakMap();
+  function recentOverlap(layer,range){
+   const now=win.performance.now(),recent=(recentlySaved.get(layer)||[]).filter(r=>r.route===win.location.href&&now-r.time<15000);
+   recentlySaved.set(layer,recent);
+   return recent.some(r=>rangesOverlap(r.range,range));
+  }
   function cancel(){pending++;snapshot=null;}
   win.addEventListener("pointerdown",e=>{
    if(!e.isTrusted)return;
@@ -332,6 +347,10 @@ const IperPaperHighlight=(()=>{
    const saved=old?.layer===layer&&Math.hypot(old.x-e.clientX,old.y-e.clientY)<8?old.range:null;
    const range=saved||selectedAt(doc,layer,e.clientX,e.clientY)||rangeAt(doc,layer,e.clientX,e.clientY);
    if(!range)return;
+   // Check the whole selected sentence, including partially marked lines.
+   if(rangeOverlapsHighlight(doc,layer,range)||recentOverlap(layer,range)){
+    e.preventDefault();e.stopImmediatePropagation();reportRemoval("overlap-skip-save");return;
+   }
    const selection=doc.getSelection();if(!selection)return;
    e.preventDefault();e.stopImmediatePropagation();
    selection.removeAllRanges();selection.addRange(range);
@@ -348,11 +367,15 @@ const IperPaperHighlight=(()=>{
      if(!sameSelection()||!note.action)return;
      const composer=findNoteComposer(doc,range);
      if(!composer||!composer.root.contains(note.action)||!noteEmpty(composer.input)||modeOf(composer.note,composer.ask)!=="note")return;
+     const recent=recentlySaved.get(layer)||[];
+     const reservation={range:range.cloneRange(),route,time:win.performance.now()};
+     recent.push(reservation);recentlySaved.set(layer,recent.slice(-50));
+     win.setTimeout(()=>{const items=recentlySaved.get(layer);if(items)recentlySaved.set(layer,items.filter(r=>r!==reservation));},15000);
      pending++;note.action.click();
     }catch(error){console.debug("IperPaperBrowser: native note save unavailable",error);}
    },0);
   },{capture:true});
  }
- return {sentence,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,install};
+ return {sentence,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;
