@@ -41,7 +41,7 @@ Hover linked equations, figures or tables; Escape dismisses the preview. Ordinar
 
 Right-click selectable text to select the sentence and attempt to save an empty native note using alphaXiv's current highlight color. Right-click a selection to highlight just that text. If the save control is unavailable, use the native toolbar manually. Shift+right-click keeps the browser context menu.
 
-**Removal:** use alphaXiv's own annotation controls. Experimental automatic deletion and icon calibration were removed because the native annotation identity could not be reliably verified. The extension avoids creating another highlight where it detects an existing native annotation; detection is not guaranteed.
+**Removal:** use alphaXiv's own annotation controls. Experimental automatic deletion and icon calibration were removed because the native annotation identity could not be reliably verified. The extension skips a new save if any line of the proposed selection overlaps a detected native highlight, including colored pointer-transparent overlays. A short in-memory reservation also blocks rapid repeat saves while the native mark appears. Detection depends on the rendered DOM and is not guaranteed for every reader layout.
 
 ## Limitations
 

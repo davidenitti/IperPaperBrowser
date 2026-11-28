@@ -14,4 +14,4 @@ The linter may report UNSAFE_VAR_ASSIGNMENT at src/paper.js where fetched HTML i
 
 ## Testing
 
-Run node --test tests/*.test.cjs. For manual checks, enable reference previews in the extension popup, open an alphaXiv PDF and hover a linked figure, equation or table. Click a resolvable citation. Right-click a sentence to use the native Note / Save note composer. Automatic deletion is disabled; remove annotations through alphaXiv itself. Live site compatibility is experimental.
+Run node --test tests/*.test.cjs. For manual checks, enable reference previews in the extension popup, open an alphaXiv PDF and hover a linked figure, equation or table. Click a resolvable citation. Right-click a sentence to use the native Note / Save note composer. Automatic deletion is disabled; remove annotations through alphaXiv itself. Existing detected highlights and recent overlapping save attempts suppress duplicate saves. Live site compatibility is experimental.
