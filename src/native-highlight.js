@@ -391,6 +391,109 @@ const IperPaperHighlight=(()=>{
   }
   return {handled:seen,action:null};
  }
+ // Read existing highlights from the site's DOM. No shadow annotations,
+ // saved rectangles or private API calls.
+ const HIGHLIGHT_SELECTOR='[data-highlight-id],[data-highlight],[data-annotation-type="highlight"],[data-type="highlight"],[data-testid*="highlight"],.highlightAnnotation,.highlightEditor,.highlight-layer .highlight,.highlightLayer .highlight,[class*="highlight" i][data-annotation-id],[class*="highlight" i][data-note-id]';
+ function annotationIdentity(el){
+  for(const name of ["data-highlight-id","data-annotation-id","data-note-id"]){
+   const value=el.getAttribute(name);
+   if(value)return name+":"+value;
+  }
+  return null;
+ }
+ function nativeHighlightAt(doc,layer,x,y){
+  const page=layer.closest(PAGE);if(!page)return null;
+  const hits=new Set();
+  for(const el of doc.elementsFromPoint(x,y)){
+   if(el.closest("#iperpaper-browser-preview"))return null;
+   const candidate=el.closest(HIGHLIGHT_SELECTOR);
+   if(candidate&&page.contains(candidate))hits.add(candidate);
+  }
+  // Some PDF annotation layers are not pointer-interactive.
+  for(const el of page.querySelectorAll(HIGHLIGHT_SELECTOR)){
+   if(el.closest(".textLayer")&& !annotationIdentity(el))continue;
+   if(!visible(doc,el))continue;
+   if([...el.getClientRects()].some(r=>r.width>0&&r.height>0&&contains(r,x,y,1)))hits.add(el);
+  }
+  let candidates=[...hits].filter(el=>![...hits].some(other=>other!==el&&el.contains(other)));
+  if(candidates.length>1){
+   const ids=new Set(candidates.map(annotationIdentity));
+   if(ids.size===1&&![...ids].includes(null))candidates=candidates.slice(0,1);
+  }
+  return candidates.length===1?candidates[0]:null;
+ }
+ function isRemoveHighlight(label){
+  return /^(?:(?:delete|remove)\s+(?:this\s+)?highlight|unhighlight)(?:\s*\([^)]*\))?$/i.test(String(label||"").replace(/[-_]+/g," ").trim());
+ }
+ function isDeleteNote(label){
+  return /^(?:delete|remove)\s+(?:this\s+)?note(?:\s*\([^)]*\))?$/i.test(String(label||"").replace(/[-_]+/g," ").trim());
+ }
+ function emptyHighlightEvidence(target,root){
+  // A note with user-authored text is never automatically deleted.
+  const inputs=[...root.querySelectorAll("textarea,[contenteditable=true],[role=textbox]")];
+  if(inputs.some(el=>!noteEmpty(el)))return false;
+  const body=root.querySelector("[data-note-content],[data-note-text],[data-testid='note-content'],[data-testid='note-text']");
+  if(body&&!noteEmpty(body))return false;
+  const owner=target.closest("[data-note-content],[data-note-text],[data-has-note]")||target;
+  if(owner.getAttribute("data-has-note")==="true")return false;
+  for(const attr of ["data-note-content","data-note-text"]){
+   if(owner.hasAttribute(attr))return !owner.getAttribute(attr).trim();
+  }
+  return owner.getAttribute("data-has-note")==="false"||!!body||inputs.length>0;
+ }
+ function deletionControls(doc,target,roots){
+  const controls=new Map();
+  for(const root of roots){
+   for(const el of root.querySelectorAll(NOTE_CONTROLS)){
+    if(!visible(doc,el))continue;
+    const labels=actionName(el);
+    if(labels.some(isRemoveHighlight)||labels.some(isDeleteNote)&&emptyHighlightEvidence(target,root))controls.set(el,root);
+   }
+  }
+  return controls.size===1?[...controls.keys()][0]:null;
+ }
+ function annotationPanels(doc,target,before){
+  const bounds=target.getBoundingClientRect(),roots=new Set([target]);
+  const ids=new Set();
+  for(const el of [target,target.parentElement]){
+   if(!el)continue;
+   for(const key of ["aria-controls","aria-describedby"])for(const id of (el.getAttribute(key)||"").split(/\s+/))if(id)ids.add(id);
+  }
+  for(const id of ids){const el=doc.getElementById(id);if(visible(doc,el))roots.add(el);}
+  for(const root of doc.querySelectorAll('[role=dialog],[role=menu],[role=toolbar],[role=tooltip],[data-radix-popper-content-wrapper],[data-state=open]')){
+   if(before.has(root)||root.contains(target)||!visible(doc,root))continue;
+   const r=root.getBoundingClientRect();
+   if(r.width>650||r.height>400||r.right<bounds.left-140||r.left>bounds.right+140||r.bottom<bounds.top-140||r.top>bounds.bottom+140)continue;
+   roots.add(root);
+  }
+  return [...roots].filter(el=>![...roots].some(other=>other!==el&&el.contains(other)));
+ }
+ async function removeNativeHighlight(doc,target,active){
+  const win=doc.defaultView,wait=ms=>new Promise(resolve=>win.setTimeout(resolve,ms));
+  const before=new Set([...doc.querySelectorAll('[role=dialog],[role=menu],[role=toolbar],[role=tooltip],[data-radix-popper-content-wrapper],[data-state=open]')].filter(el=>visible(doc,el)));
+  let action=deletionControls(doc,target,annotationPanels(doc,target,before));
+  if(action&&active()){action.click();return true;}
+  // Open the existing annotation's own editor, never a new note composer.
+  const opener=target.closest("button,[role=button]")||target;
+  if(!active()||!opener.isConnected)return false;
+  hover(opener,true);
+  for(let i=0;i<5&&active();i++){
+   await wait(60);action=deletionControls(doc,target,annotationPanels(doc,target,before));
+   if(action){action.click();return true;}
+  }
+  if(!active())return false;
+  if(typeof opener.click==="function")opener.click();
+  else opener.dispatchEvent(new win.MouseEvent("click",{bubbles:true,cancelable:true,button:0}));
+  const deadline=win.performance.now()+1600;
+  while(active()&&win.performance.now()<deadline){
+   action=deletionControls(doc,target,annotationPanels(doc,target,before));
+   if(action){action.click();return true;}
+   await wait(60);
+  }
+  // If the site requires confirmation or its delete action is ambiguous,
+  // keep its native annotation UI open; do not guess or create a duplicate.
+  return false;
+ }
  function install(doc,enabled,settings={}){
   const win=doc.defaultView;let pending=0,snapshot=null,learning=null,learnPressed=null;
   function cancel(){pending++;snapshot=null;learning=null;learnPressed=null;}
@@ -422,7 +525,17 @@ const IperPaperHighlight=(()=>{
    if(e.target.closest?.("input,textarea,[contenteditable=true],#iperpaper-browser-preview"))return;
    const layer=layerAt(doc,e.clientX,e.clientY);
    if(!layer)return;
-   // Do not steal context menus from interactive native annotations.
+   // Toggle native highlights before creating a new selection.
+   const existing=nativeHighlightAt(doc,layer,e.clientX,e.clientY);
+   if(existing){
+    e.preventDefault();e.stopImmediatePropagation();
+    const token=++pending,route=win.location.href;
+    snapshot=null;learning=null;learnPressed=null;
+    const active=()=>token===pending&&enabled()&&win.location.href===route;
+    removeNativeHighlight(doc,existing,active).catch(()=>{});
+    return;
+   }
+   // Do not steal context menus from other interactive native annotations.
    if(e.target.closest?.(".annotationEditorLayer button,.annotationLayer a,.linkAnnotation"))return;
    const old=snapshot;snapshot=null;
    const saved=old?.layer===layer&&Math.hypot(old.x-e.clientX,old.y-e.clientY)<8?old.range:null;
@@ -468,6 +581,6 @@ const IperPaperHighlight=(()=>{
    },0);
   },{capture:true});
  }
- return {sentence,rangeAt,selectedAt,isHighlightName,negativeLabel,iconIsHighlighter,nativeAction,fingerprint,learnedAction,activateNative,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,install};
+ return {sentence,rangeAt,selectedAt,isHighlightName,negativeLabel,iconIsHighlighter,nativeAction,fingerprint,learnedAction,activateNative,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,isRemoveHighlight,isDeleteNote,emptyHighlightEvidence,removeNativeHighlight,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;

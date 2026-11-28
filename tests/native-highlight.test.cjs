@@ -67,3 +67,20 @@ test("note tab selected state",()=>{
  assert.equal(H.modeOf(tab(true),tab(false)),"note");
  assert.equal(H.modeOf(tab(false),tab(true)),"ask");
 });
+
+test("recognizes only explicit highlight removal commands",()=>{
+ for(const t of ["Remove highlight","Delete highlight","Unhighlight","delete-highlight"])assert.equal(H.isRemoveHighlight(t),true);
+ for(const t of ["Delete note","Delete all highlights","Remove bookmark","Highlight","Delete"])assert.equal(H.isRemoveHighlight(t),false);
+});
+test("recognizes explicit note deletion but not generic delete",()=>{
+ assert.equal(H.isDeleteNote("Delete note"),true);
+ assert.equal(H.isDeleteNote("Remove this note"),true);
+ assert.equal(H.isDeleteNote("Delete"),false);
+});
+test("note removal requires empty-note evidence",()=>{
+ const target={closest:()=>null,getAttribute:()=>null,hasAttribute:()=>false};
+ const root=inputs=>({querySelectorAll:()=>inputs,querySelector:()=>null});
+ assert.equal(H.emptyHighlightEvidence(target,root([])),false);
+ assert.equal(H.emptyHighlightEvidence(target,root([{value:""}])),true);
+ assert.equal(H.emptyHighlightEvidence(target,root([{value:"Keep this note"}])),false);
+});
