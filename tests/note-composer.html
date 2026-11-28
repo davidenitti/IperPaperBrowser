@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Native note composer regression</title>
+<div class="page" data-page-number="1"><div class="textLayer" style="font:18px serif;width:650px;line-height:32px"><span>First sentence. This is the sentence to save. Last sentence.</span></div></div>
+<div id="composer" style="position:relative;width:460px;padding:8px;border:1px solid gray" hidden>
+<textarea placeholder="Ask AI a question, or save a note." style="width:95%"></textarea>
+<div style="display:flex;align-items:center;gap:7px"><button aria-selected="false">Ask AI</button><button aria-selected="true">Note</button>
+<button style="width:24px;height:24px;background:red;border-radius:50%"></button>
+<button style="width:24px;height:24px;background:orange;border-radius:50%"></button>
+<button style="width:24px;height:24px;background:yellow;border-radius:50%"></button>
+<button style="width:24px;height:24px;background:green;border-radius:50%"></button>
+<button id="save" style="width:34px;height:34px"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M1 22 L12 4 L22 14 Z"/></svg></button></div></div>
+<pre id="result">Right-click the second sentence.</pre>
+<script src="../src/native-highlight.js"></script><script>
+const composer=document.querySelector("#composer"),result=document.querySelector("#result");
+let saves=0;
+document.addEventListener("selectionchange",()=>{composer.hidden=getSelection().isCollapsed;});
+document.querySelector("#save").onclick=()=>{saves++;result.textContent="Native save "+saves+": "+getSelection().toString();getSelection().removeAllRanges();};
+IperPaperHighlight.install(document,()=>true);
+</script>

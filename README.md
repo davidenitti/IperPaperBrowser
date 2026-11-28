@@ -2,7 +2,7 @@
 
 Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables and equations to see previews without leaving the paper. Citations are intentionally left to alphaXiv's existing hover cards; the extension does not create citation tooltips.
 
-## Status — 0.1.21 experimental
+## Status — 0.1.22 experimental
 
 One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. Equation previews prefer locally bundled KaTeX 0.19.1 with its TeX fonts; if TeX metadata is missing, unsupported, or the fonts fail to load, the original MathML rendering is retained. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory. Tooltips omit the project name, arXiv HTML source link and revision-status footer for a cleaner reading experience. Titles contain only the reference type and number. Successful previews display content and captions without crop-source or page-number metadata. Preview artwork is decoded before the tooltip is revealed, avoiding intermediate loading cards and image-driven layout shifts. The first hover may take longer on a slow connection; failed image loads time out after eight seconds and can fall back to a rendered PDF crop.
 
@@ -38,6 +38,8 @@ If the repository is private, sign in with an authorized GitHub account. No depe
 Both browsers load the same files. The manifest declares a Chrome service worker and a Firefox background script using the same JavaScript. No store listing is available yet.
 
 ## Native right-click highlighting
+
+alphaXiv's selection composer uses **Note → Save note** for a plain colored highlight. The adapter now detects that composer, selects Note if needed, and invokes its native Save note button with an empty note. It preserves the site's selected color and never submits typed note text or Ask AI. If the composer or save control is ambiguous, manual saving remains available. The screenshot-derived composer layout is covered by a browser fixture; live account saving still needs verification.
 
 Right-click a sentence in the selectable PDF text layer to select its text and invoke alphaXiv's own **Highlight** control automatically when an unambiguous nearby native control can be identified. The adapter recognizes accessible labels, highlighter SVG identifiers and geometry, and can briefly probe newly displayed icon buttons for their own Highlight tooltip. It does not choose an unlabeled button by position alone. Right-click inside an existing selection to highlight only that selection. Isolated numbered display equations may also be selected as a row; complex equations can be selected manually.
 

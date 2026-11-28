@@ -282,6 +282,115 @@ const IperPaperHighlight=(()=>{
   }
   return true;
  }
+ // alphaXiv saves a colored selection as an empty note. Its composer is
+ // distinct from a generic Highlight button; never submit typed note/AI text.
+ function isSaveNote(label){
+  return /^(?:save|add|create)\s+(?:a\s+)?note(?:\s*(?:\(|\[)?(?:ctrl|control|cmd|command|⌘)\s*\+?\s*(?:enter|return|↵|↩|⏎)(?:\)|\])?)?$/i.test(String(label||"").replace(/[-_]+/g," ").replace(/\s+/g," ").trim());
+ }
+ function noteEmpty(el){
+  return !String(typeof el.value==="string"?el.value:el.textContent||"").replace(/[\u200b\u00a0]/g," ").trim();
+ }
+ function modeOf(note,ask){
+  function state(el){
+   for(const name of ["aria-selected","aria-pressed","data-active","data-selected"]){
+    const val=el.getAttribute(name);
+    if(val==="true")return true;if(val==="false")return false;
+   }
+   const data=el.getAttribute("data-state")||"";
+   if(/^(active|selected|on|checked)$/.test(data))return true;
+   if(/^(inactive|unselected|off|unchecked)$/.test(data))return false;
+   const classes=String(el.getAttribute("class")||"").split(/\s+/);
+   if(classes.some(x=>/^(?:bg-(?:primary|brand|accent|red-\d+|rose-\d+|burgundy)|active|selected)$/.test(x)))return true;
+   return null;
+  }
+  const n=state(note),a=state(ask);
+  if(n===true&&a!==true||a===false&&n!==false)return "note";
+  if(a===true&&n!==true||n===false&&a!==false)return "ask";
+  // The actual selected tab in this composer has a filled background,
+  // while the other one is transparent.
+  const win=note.ownerDocument.defaultView;
+  const solid=el=>{const c=win.getComputedStyle(el).backgroundColor;return !!c&&!/^(?:transparent|rgba\(\s*0,\s*0,\s*0,\s*0\s*\))$/i.test(c)&&!/^rgba\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(c);};
+  if(n===null&&a===null&&solid(note)!==solid(ask))return solid(note)?"note":"ask";
+  return "unknown";
+ }
+ const NOTE_CONTROLS="button,[role=button],[role=tab],[role=menuitem],[tabindex='0']";
+ function findNoteComposer(doc,range){
+  const found=new Map(),bounds=range.getBoundingClientRect();
+  const inputs=doc.querySelectorAll("textarea,input,[contenteditable=true],[role=textbox]");
+  for(const input of inputs){
+   if(!visible(doc,input))continue;
+   const placeholder=[input.getAttribute("placeholder"),input.getAttribute("data-placeholder"),input.getAttribute("aria-label"),input.parentElement?.getAttribute("data-placeholder")].filter(Boolean).join(" ");
+   let root=input.parentElement;
+   for(let i=0;root&&root!==doc.body&&i<7;i++,root=root.parentElement){
+    const r=root.getBoundingClientRect();
+    if(r.width>Math.min(doc.defaultView.innerWidth,850)||r.height>330)break;
+    if(r.right<bounds.left-200||r.left>bounds.right+200||r.bottom<bounds.top-200||r.top>bounds.bottom+200)continue;
+    const controls=[...root.querySelectorAll(NOTE_CONTROLS)].filter(el=>visible(doc,el));
+    const named=t=>controls.filter(el=>actionName(el).some(s=>s.toLowerCase()===t));
+    const notes=named("note"),asks=named("ask ai");
+    if(notes.length!==1||asks.length!==1)continue;
+    // Both mode controls plus the known composer prompt identify the native UI.
+    const prompt=placeholder+" "+(root.textContent||"");
+    if(!/ask ai a question,\s*or save a note/i.test(prompt)&&!controls.some(el=>actionName(el).some(isSaveNote)))continue;
+    found.set(root,{root,input,note:notes[0],ask:asks[0],controls});break;
+   }
+  }
+  return found.size===1?[...found.values()][0]:null;
+ }
+ function saveControl(composer){
+  if(!composer||!noteEmpty(composer.input)||modeOf(composer.note,composer.ask)!=="note")return null;
+  const others=composer.controls.filter(el=>el!==composer.note&&el!==composer.ask&&!el.contains(composer.note)&&!el.contains(composer.ask));
+  const explicit=others.filter(el=>actionName(el).some(isSaveNote));
+  if(explicit.length)return explicit.length===1?explicit[0]:null;
+  // Match the observed composer layout only: a row of color swatches followed
+  // by a single trailing icon button. Do not select by index alone.
+  const nr=composer.note.getBoundingClientRect();
+  const sameRow=el=>{const r=el.getBoundingClientRect();return Math.abs((r.top+r.bottom)/2-(nr.top+nr.bottom)/2)<=Math.max(14,nr.height*.65)&&r.left>=nr.right-4;};
+  const colored=others.filter(el=>{
+   if(!sameRow(el)||el.querySelector("svg"))return false;
+   const r=el.getBoundingClientRect();if(r.width<10||r.width>44||r.height<10||r.height>44)return false;
+   const w=el.ownerDocument.defaultView;
+   const nodes=[el,...el.querySelectorAll("span,div")].slice(0,5);
+   return nodes.some(n=>{const c=w.getComputedStyle(n).backgroundColor||"";const m=c.match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/);return m&&Math.max(...m.slice(1).map(Number))-Math.min(...m.slice(1).map(Number))>45;});
+  });
+  if(colored.length<3)return null;
+  const last=Math.max(...colored.map(el=>el.getBoundingClientRect().right));
+  const trailing=others.filter(el=>sameRow(el)&&el.getBoundingClientRect().left>=last-3&&el.querySelector("svg")&&!actionName(el).some(s=>negativeLabel(s)&&!isSaveNote(s)));
+  return trailing.length===1?trailing[0]:null;
+ }
+ async function waitForNoteSave(doc,range,sameSelection){
+  const win=doc.defaultView,wait=ms=>new Promise(resolve=>win.setTimeout(resolve,ms));
+  const deadline=win.performance.now()+1700;let switched=false,seen=false;
+  while(sameSelection()&&win.performance.now()<deadline){
+   const composer=findNoteComposer(doc,range);
+   if(!composer){await wait(50);continue;}
+   seen=true;
+   if(!noteEmpty(composer.input))return {handled:true,action:null};
+   const mode=modeOf(composer.note,composer.ask);
+   if(mode!=="note"){
+    if(!switched){switched=true;composer.note.click();}
+    await wait(60);continue;
+   }
+   const action=saveControl(composer);
+   if(action)return {handled:true,action};
+   // Some icon-only Save note buttons expose their name only after hover.
+   const candidates=composer.controls.filter(el=>el!==composer.note&&el!==composer.ask&&el.querySelector("svg")&&actionName(el).every(s=>!negativeLabel(s)||isSaveNote(s)));
+   for(const el of candidates){
+    if(!sameSelection())break;
+    const before=tooltipLabels(doc,el);hover(el,true);
+    let match=false;
+    for(let i=0;i<8&&sameSelection();i++){
+     await wait(55);
+     const tips=[...tooltipLabels(doc,el)].filter(([tip,t])=>before.get(tip)!==t).map(([,t])=>t);
+     if([...actionName(el),...tips].some(isSaveNote)){match=true;break;}
+    }
+    hover(el,false);
+    if(match&&sameSelection()&&visible(doc,el)&&noteEmpty(composer.input)&&modeOf(composer.note,composer.ask)==="note")return {handled:true,action:el};
+   }
+   await wait(50);
+  }
+  return {handled:seen,action:null};
+ }
  function install(doc,enabled,settings={}){
   const win=doc.defaultView;let pending=0,snapshot=null,learning=null,learnPressed=null;
   function cancel(){pending++;snapshot=null;learning=null;learnPressed=null;}
@@ -337,17 +446,28 @@ const IperPaperHighlight=(()=>{
     const target=range.endContainer.parentElement||layer;
     const box=range.getBoundingClientRect();
     target.dispatchEvent(new win.MouseEvent("mouseup",{bubbles:true,cancelable:true,button:0,buttons:0,clientX:Math.round(box.right),clientY:Math.round(box.bottom)}));
-    if(learningMode)return;
-    const signature=settings.signature?.()||null;
-    waitForAction(doc,range,sameSelection,previous,signature,previousIcons).then(action=>{
+    (async()=>{
+     // Prefer the actual native note composer, even if an old icon calibration exists.
+     const note=await waitForNoteSave(doc,range,sameSelection);
+     if(!sameSelection())return;
+     if(note.action){
+      const composer=findNoteComposer(doc,range);
+      if(!composer||!composer.root.contains(note.action)||!noteEmpty(composer.input)||modeOf(composer.note,composer.ask)!=="note")return;
+      // The native button's click handler saves the empty colored note.
+      // Avoid synthetic mouseup on the PDF, which could reopen the composer.
+      pending++;note.action.click();return;
+     }
+     if(note.handled||learningMode)return;
+     const signature=settings.signature?.()||null;
+     const action=await waitForAction(doc,range,sameSelection,previous,signature,previousIcons);
      if(!sameSelection())return;
      if(action){activateNative(action,sameSelection);pending++;return;}
-     console.debug("IperPaperBrowser: native Highlight control not identified; use the selection toolbar.");
-    }).catch(()=>{});
+     console.debug("IperPaperBrowser: native save control not identified; use the selection toolbar.");
+    })().catch(()=>{});
 
    },0);
   },{capture:true});
  }
- return {sentence,rangeAt,selectedAt,isHighlightName,negativeLabel,iconIsHighlighter,nativeAction,fingerprint,learnedAction,activateNative,install};
+ return {sentence,rangeAt,selectedAt,isHighlightName,negativeLabel,iconIsHighlighter,nativeAction,fingerprint,learnedAction,activateNative,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;
