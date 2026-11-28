@@ -292,7 +292,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  function nativeCitationCard(link){
   const r=link.getBoundingClientRect(),roots=new Set();
   function near(el){
-   if(!el||el===host||el.contains(host)||el.closest(".page"))return false;
+   if(!el||el===host||el.contains(host)||el.contains(link)||el.matches(PAGE)||el.closest(".textLayer"))return false;
    const box=el.getBoundingClientRect(),style=getComputedStyle(el);
    return box.width>=80&&box.height>=50&&box.width<=Math.max(1000,innerWidth*.85)&&box.height<=Math.min(800,innerHeight*.95)&&
     box.right>=r.left-80&&box.left<=r.right+80&&box.bottom>=r.top-140&&box.top<=r.bottom+140&&style.visibility!=="hidden"&&style.display!=="none";
@@ -309,15 +309,17 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   // alphaXiv's rich card can use ordinary divs. Walk up only from the
   // distinctive small jump control, not from arbitrary page text.
   for(const el of document.querySelectorAll("button,a,span,div")){
-   if(el.childElementCount>3||el.closest(".page")||el.contains(host))continue;
+   if(el.childElementCount>3||el.closest(".textLayer")||el.contains(host)||el.contains(link))continue;
    const t=C.norm(el.textContent);
    if(!/^jump to page\s+\d+$/i.test(t))continue;
    let parent=el.parentElement;
    for(let i=0;parent&&i<7;i++,parent=parent.parentElement){
-    if(near(parent)&&parent.querySelector("img,svg")&&C.norm(parent.textContent).length>70){roots.add(parent);break;}
+    if(near(parent)&&parent.querySelector("img,svg")&&C.norm(parent.textContent).length>70&&parent.querySelector("a[href],button,[role=button]")){roots.add(parent);break;}
    }
   }
-  const candidates=[...roots].filter(el=>![...roots].some(other=>other!==el&&el.contains(other)));
+  const complete=[...roots].filter(el=>/jump to page\s+\d+/i.test(C.norm(el.textContent))&&el.querySelector("img,svg")&&el.querySelector("a[href],button,[role=button]"));
+  const pool=complete.length?complete:[...roots];
+  const candidates=pool.filter(el=>!pool.some(other=>other!==el&&el.contains(other)));
   return candidates.length===1?candidates[0]:null;
  }
  function cardDetails(root,keys=[]){
@@ -346,11 +348,14 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   const destinations=new Set();
   // Prefer an actual native outbound action over a printed URL.
   const nativeLinks=new Set();
-  for(const a of root.querySelectorAll("a[href]")){
+  for(const a of root.querySelectorAll("a[href],button[data-href],button[data-url],[role=button][data-href],[role=button][data-url]")){
    const label=C.norm([a.getAttribute("aria-label"),a.getAttribute("title"),a.textContent].filter(Boolean).join(" "));
    if(/bookmark|jump to page|share/i.test(label))continue;
-   const raw=a.getAttribute("href"),dest=C.citationDestination(raw,location.href);
-   if(dest&&(C.paperId(dest)||/^(?:open|read|view|go to|visit)(?: the)? (?:paper|pdf|article|link|website|reference)\b/i.test(label)||a.querySelector("svg.lucide-external-link,svg.lucide-arrow-right,svg[data-lucide='external-link']")))nativeLinks.add(dest);
+   const raw=a.getAttribute("href")||a.getAttribute("data-href")||a.getAttribute("data-url");
+   const dest=C.nativeCitationDestination(raw,location.href);
+   const paper=dest&&C.alphaPaperTarget(dest);
+   const action=/^(?:open|read|view|go to|visit)(?: the)? (?:paper|pdf|article|link|website|reference)\b/i.test(label)||!!a.querySelector("svg.lucide-external-link,svg.lucide-arrow-right,svg[data-lucide='external-link'],svg[data-lucide='arrow-right'],svg[data-icon='arrow-right']");
+   if(dest&&(paper||C.paperId(dest)||action))nativeLinks.add(dest);
   }
   if(nativeLinks.size===1)return {destination:[...nativeLinks][0],title:null,action:null,native:true};
   if(nativeLinks.size>1)return {destination:null,title:null,action:null,ambiguous:true};
@@ -408,7 +413,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   if(!keys.length&&!card)return null;
   const id=versionedId(),index=id&&resolved.get(id),details=cardDetails(card,keys);
   if(details.ambiguous)return null;
-  if(details.native&&details.destination)return {link,id,keys,destination:details.destination,title:null,action:null,external:true,route:location.href,x:e.clientX,y:e.clientY,time:performance.now()};
+  if(details.native&&details.destination)return {link,id,keys,destination:details.destination,title:null,action:null,native:true,external:true,route:location.href,x:e.clientX,y:e.clientY,time:performance.now()};
   if(external)return {link,id,keys,destination:external,title:null,action:null,external:true,route:location.href,x:e.clientX,y:e.clientY,time:performance.now()};
   const fromIndex=C.citationDestination(index?.citation(keys),location.href);
   if(fromIndex&&details.destination){
@@ -439,7 +444,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  // Snapshot before the reader's pointerdown handler can dismiss its card.
  window.addEventListener("pointerdown",e=>{pressedCitation=citationIntent(e);},{capture:true,passive:true});
  function openCitation(destination,intent){
-  chrome.runtime.sendMessage({type:"iperpaper:open-citation",destination,id:intent.id},r=>{
+  chrome.runtime.sendMessage({type:"iperpaper:open-citation",destination,id:intent.id,native:intent.native===true},r=>{
    if(chrome.runtime.lastError||!r?.ok)citationFailed(intent);
   });
  }
@@ -460,7 +465,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    // Only recover a verified external reference on the same PDF page.
    const replacedExternal=snapshot.external&&!link&&e.target.closest?.(PAGE)===snapshot.link.closest(PAGE)&&!!e.target.closest?.(PAGE);
    if(sameLink||replacedExternal){
-    if(!intent||!intent.destination)intent=snapshot.destination||snapshot.title||snapshot.action?snapshot:intent;
+    if(!intent||!intent.destination||snapshot.native&&!intent.native)intent=snapshot.destination||snapshot.title||snapshot.action?snapshot:intent;
    }
   }
   if(!intent||!intent.id||!intent.destination&&!intent.title&&!intent.keys.length)return;

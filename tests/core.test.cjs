@@ -302,3 +302,20 @@ test("compact citation labels and exact Scholar query reconstruction",()=>{
  assert.equal(C.scholarSearch(null),null);
  assert.equal(C.scholarSearch("Coo88"),null);
 });
+
+test("native alphaXiv exclusive publication URLs are supported without rewriting the actual href",()=>{
+ const current="https://www.alphaxiv.org/pdf/2611.11832";
+ const path="/abs/2610.exponential-time-hypothesis-refutation";
+ const url="https://www.alphaxiv.org"+path;
+ assert.equal(C.nativeCitationDestination(path,current),url);
+ assert.equal(C.nativeCitationDestination(url,current),url);
+ assert.equal(C.paperLink(url),"https://www.alphaxiv.org/pdf/2610.exponential-time-hypothesis-refutation");
+ assert.equal(C.citationDestination(url,current),"https://www.alphaxiv.org/pdf/2610.exponential-time-hypothesis-refutation");
+ assert.equal(C.nativeCitationDestination("https://arxiv.org/abs/2507.07955",current),"https://arxiv.org/abs/2507.07955");
+ assert.equal(C.nativeCitationDestination("/abs/2611.11832v1",current),null);
+ assert.equal(C.nativeCitationDestination("/settings",current),null);
+ assert.equal(C.nativeCitationDestination("//evil.example/abs/2610.some-paper",current),null);
+ assert.equal(C.nativeCitationDestination("javascript:alert(1)",current),null);
+ assert.equal(C.paperLink("https://arxiv.org/abs/2610.exponential-time-hypothesis-refutation"),null);
+ assert.equal(C.nativeCitationDestination("https://www.alphaxiv.org:8443"+path,current),null);
+});

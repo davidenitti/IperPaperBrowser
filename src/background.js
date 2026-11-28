@@ -67,8 +67,8 @@ async function lookupTitle(title){
  }finally{clearTimeout(timeout);}
 }
 // Opening a tab in the background context also works after an async title lookup.
-function openCitationTab(raw,sender,reply){
- const destination=IperPaperCore.citationDestination(raw,sender.url);
+function openCitationTab(raw,sender,reply,native=false){
+ const destination=native?IperPaperCore.nativeCitationDestination(raw,sender.url):IperPaperCore.citationDestination(raw,sender.url);
  if(!destination){reply({error:"Invalid citation destination."});return;}
  const options={url:destination,active:true};
  if(Number.isInteger(sender.tab?.id))options.openerTabId=sender.tab.id;
@@ -88,7 +88,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
  }
  if(message.type==="iperpaper:open-citation"){
   if(typeof message.destination!=="string"||message.destination.length>2048){reply({error:"Invalid citation destination."});return false;}
-  openCitationTab(message.destination,sender,reply);return true;
+  openCitationTab(message.destination,sender,reply,message.native===true);return true;
  }
  // Respect the reference setting; Firefox separately obtains required consent at installation.
  chrome.storage.local.get({remoteEnabled:true},settings=>{

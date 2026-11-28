@@ -48,3 +48,10 @@ test("native Scholar URL is opened in a new tab without changing its query",()=>
  handler({type:"iperpaper:open-citation",id:"2611.11832",destination:url},{url:"https://www.alphaxiv.org/pdf/2611.11832",tab:{id:5}},r=>reply=r);
  assert.equal(tabs.length,1);assert.equal(tabs[0].url,url);assert.equal(tabs[0].openerTabId,5);assert.equal(reply.ok,true);
 });
+
+test("native exclusive paper link is opened exactly as supplied in a separate tab",()=>{
+ const {handler,tabs}=setup();let reply;
+ const url="https://www.alphaxiv.org/abs/2610.exponential-time-hypothesis-refutation";
+ handler({type:"iperpaper:open-citation",id:"2611.11832",destination:url,native:true},{url:"https://www.alphaxiv.org/pdf/2611.11832",tab:{id:5}},r=>reply=r);
+ assert.equal(tabs.length,1);assert.equal(tabs[0].url,url);assert.equal(tabs[0].openerTabId,5);assert.equal(reply.ok,true);
+});

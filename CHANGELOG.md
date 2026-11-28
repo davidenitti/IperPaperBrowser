@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.7 beta
+
+- Accept alphaXiv-hosted papers with custom publication identifiers, including the OpenAI ETH preprint. Resolve root-relative native card links and explicit URL attributes on native buttons, and preserve the validated native URL rather than rewriting it to a different paper route. Keep the current reading tab unchanged.
+- Improve citation card detection inside reader page containers and prefer captured native destinations over fallback lookups.
+
 ## 0.2.6 beta
 
 - Prioritize identifiable native citation-card destinations, including Google Scholar. Support compact author/year labels such as Coo88; for a verified native search button without an href, reconstruct the search query from its matched bibliography text. Preserve the current reading tab.
