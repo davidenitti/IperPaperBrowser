@@ -2,7 +2,7 @@
 
 Enhancing the paper reading experience in the browser. Inspired by [IperPaper](https://github.com/davidenitti/IperPaper), this independent WebExtension targets **alphaXiv's PDF reader**. Hover linked figures, tables and equations to see previews without leaving the paper. Citations are intentionally left to alphaXiv's existing hover cards; the extension does not create citation tooltips.
 
-## Status — 0.1.18 experimental
+## Status — 0.1.19 experimental
 
 One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build step, AI, or a backend. Equation previews prefer locally bundled KaTeX 0.19.1 with its TeX fonts; if TeX metadata is missing, unsupported, or the fonts fail to load, the original MathML rendering is retained. The extension uses the PDF's existing hyperlink rectangles and selectable text to identify references, then retrieves structured arXiv HTML to render previews. Original PDF link clicks are preserved. The toolbar popup enables/disables previews; Escape dismisses them. Preview HTML is cached in memory. Tooltips omit the project name, arXiv HTML source link and revision-status footer for a cleaner reading experience. Titles contain only the reference type and number. Successful previews display content and captions without crop-source or page-number metadata. Preview artwork is decoded before the tooltip is revealed, avoiding intermediate loading cards and image-driven layout shifts. The first hover may take longer on a slow connection; failed image loads time out after eight seconds and can fall back to a rendered PDF crop.
 
@@ -36,6 +36,14 @@ If the repository is private, sign in with an authorized GitHub account. No depe
 5. After pulling updates, click **Reload** on the extension card and refresh the paper.
 
 Both browsers load the same files. The manifest declares a Chrome service worker and a Firefox background script using the same JavaScript. No store listing is available yet.
+
+## Native right-click highlighting
+
+Right-click a sentence in the selectable PDF text layer to select its text and invoke alphaXiv's own **Highlight** control when an unambiguous nearby native control can be identified. Right-click inside an existing selection to highlight only that selection. Isolated numbered display equations may also be selected as a row; complex equations can be selected manually.
+
+The site owns the annotation and its color, persistence, synchronization and deletion. IperPaperBrowser never stores highlight contents or draws separate highlight overlays, and does not call private annotation APIs. Sign into alphaXiv if required. If the native control cannot be detected, the text remains selected; use alphaXiv's own Highlight action manually. The shortcut is independently configurable in the extension popup. Shift+right-click keeps the ordinary context menu. Existing native highlights are removed using alphaXiv's own controls, not by an automatic toggle.
+
+The native toolbar integration is experimental: alphaXiv's live authenticated UI and server persistence have not been verified. Selection is currently restricted to a single rendered page; complex equations, columns and unusual text ordering may require manual selection.
 
 ## Try it on alphaXiv
 
