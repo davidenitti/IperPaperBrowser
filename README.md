@@ -99,6 +99,10 @@ Open the HTML fixtures in tests/ for manual browser checks. Test live alphaXiv o
 
 GitHub Actions runs unit tests, stages runtime files, runs Mozilla web-ext lint and builds the Firefox ZIP. The unsigned artifact is retained for 30 days. The source manifest is unchanged by staging. Submit manually to Mozilla; increase the version for each new submission.
 
+## Acknowledgements
+
+Thank you to GPT-6.2 (OpenAI) for its help with development, debugging, testing and documentation.
+
 ## License
 
 MIT; see [LICENSE](LICENSE). Bundled KaTeX 0.19.1 is MIT licensed; see [vendor/katex/LICENSE](vendor/katex/LICENSE). JS/CSS distribution bytes were verified against upstream SHA-384 integrity values; fonts are from the upstream v0.19.1 tag. Paper content retains its authors' licenses. Not affiliated with alphaXiv or arXiv.
