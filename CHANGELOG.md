@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2 beta
+
+- Resolve figure assets against the exact same-paper revision identified by HTML metadata or the printed arXiv header (including HiT Figure 4).
+- Bound each direct artwork decode attempt so a stalled image can fall back to the background loader sooner. Accept linked image sources when safe.
+
 ## 0.2.1 beta
 
 - Restored default-enabled reference previews and HTML prefetching; existing explicit opt-outs remain respected.

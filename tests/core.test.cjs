@@ -242,3 +242,14 @@ test("current paper references cannot reopen the reader",()=>{
  for(const raw of ["https://www.alphaxiv.org/pdf/2611.22962#page=13","https://arxiv.org/abs/2611.22962v2","https://arxiv.org/html/2611.22962/#bib.4"])assert.equal(C.citationDestination(raw,"https://www.alphaxiv.org/pdf/2611.22962"),null);
 });
 test("reject non-web destinations",()=>assert.equal(C.citationDestination("javascript:alert(1)"),null));
+
+test("HiT figure 4 uses the printed arXiv revision for relative artwork",()=>{
+ const source=C.htmlAssetBase("https://arxiv.org/html/2611.22962/",[],"arXiv:2611.22962v1 [cs.CV] 17 Nov 2026");
+ assert.equal(source,"https://arxiv.org/html/2611.22962v1/");
+ assert.equal(C.safeAsset("hit-visual-groups.png",source),"https://arxiv.org/html/2611.22962v1/hit-visual-groups.png");
+});
+test("HTML metadata can identify the revision but never another paper",()=>{
+ assert.equal(C.htmlAssetBase("https://arxiv.org/html/2611.22962/",["https://arxiv.org/abs/2611.22962v2","https://arxiv.org/abs/2508.10104v1"]),"https://arxiv.org/html/2611.22962v2/");
+ assert.equal(C.htmlAssetBase("https://arxiv.org/html/2611.22962/",["2611.22962v1","2611.22962v2"]),"https://arxiv.org/html/2611.22962/");
+ assert.equal(C.htmlAssetBase("https://arxiv.org/html/2611.22962v2/",["2611.22962v1"]),"https://arxiv.org/html/2611.22962v2/");
+});

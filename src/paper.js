@@ -8,6 +8,8 @@ const IperPaperPaper=(()=>{
   // Template contents are inert; no remote script, image or stylesheet executes here.
   const template=document.createElement("template");template.innerHTML=html;
   const doc=template.content,refs=new Map(),explicitEquations=new Map();
+  const versionMetadata=[...doc.querySelectorAll('meta[name="citation_arxiv_id" i],meta[name="arxiv_id" i],meta[name="dc.identifier" i],meta[name="citation_pdf_url" i],link[rel="canonical" i]')].map(el=>el.getAttribute("content")||el.getAttribute("href")||"");
+  url=C.htmlAssetBase(url,versionMetadata,doc.textContent.slice(0,12000));
   function add(k,el){if(!k||!el)return;const list=refs.get(k)||[];if(!list.includes(el))list.push(el);refs.set(k,list);}
   for(const [kind,sel] of Object.entries(selectors)){
    for(const el of doc.querySelectorAll(sel)){
@@ -221,7 +223,8 @@ const IperPaperPaper=(()=>{
     for(const a of node.attributes)if(mathAttrs.has(a.name))out.setAttribute(a.name,a.value.slice(0,300));
     if(tag==="math"&&!node.children.length&&node.getAttribute("alttext"))out.textContent=node.getAttribute("alttext");
    }else if(tag==="img"){
-    const raw=[node.getAttribute("src"),node.getAttribute("data-src"),node.getAttribute("data-original"),...(node.getAttribute("srcset")||"").split(",").map(s=>s.trim().split(/\s+/)[0])];
+    const enclosingLink=node.closest("a[href]");
+    const raw=[node.getAttribute("src"),node.getAttribute("data-src"),node.getAttribute("data-original"),node.getAttribute("data-lazy-src"),enclosingLink?.getAttribute("href"),...(node.getAttribute("srcset")||"").split(",").map(s=>s.trim().split(/\s+/)[0])];
     const picture=node.closest("picture");
     if(picture)for(const candidate of picture.querySelectorAll("source[srcset]"))raw.push(...candidate.getAttribute("srcset").split(",").map(s=>s.trim().split(/\s+/)[0]));
     const urls=[...new Set(raw.map(x=>C.safeAsset(x,base)).filter(Boolean))];
@@ -269,7 +272,11 @@ const IperPaperPaper=(()=>{
  async function prepareArtwork(fragment,timeoutMs=12000,fetchAsset=null){
   const images=[...fragment.querySelectorAll("img")],pending=new Set(images),failed=new Set();
   let timer,expired=false;
-  async function decode(img){try{await img.decode();return !!(img.naturalWidth&&img.naturalHeight);}catch{return false;}}
+  async function decode(img,limit=1800){
+   let timer;
+   try{return await Promise.race([img.decode().then(()=>!!(img.naturalWidth&&img.naturalHeight),()=>false),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),limit);})]);}
+   catch{return false;}finally{clearTimeout(timer);}
+  }
   const wait=Promise.all(images.map(async img=>{
    try{
     let ok=await decode(img);

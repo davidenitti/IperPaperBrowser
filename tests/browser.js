@@ -115,3 +115,8 @@ const expectedExternal="https://www.cartesia.ai/blog/from-tokens-to-bytes-part-1
 if(IperPaperExternalCitation.find(document,testLink,"4",currentReader)!==expectedExternal)throw Error("Generic Reference card not resolved");
 if(IperPaperExternalCitation.find(document,testLink,"20",currentReader)!==null)throw Error("Wrong citation number matched");
 externalTest.remove();testLink.remove();
+
+const hitFigure='<div>arXiv:2611.22962v1 [cs.CV] 17 Nov 2026</div><figure class="ltx_figure"><a href="hit-visual-groups.png"><img src="hit-visual-groups.png"></a><figcaption>Figure 4: Learned visual organization of HiT.</figcaption></figure>';
+const hitIndex=IperPaperPaper.parse(hitFigure,"https://arxiv.org/html/2611.22962/");
+const hitPreview=IperPaperPaper.preview(hitIndex.resolve("figure:4"),hitIndex.url,"figure");
+if(hitPreview.querySelector("img")?.src!=="https://arxiv.org/html/2611.22962v1/hit-visual-groups.png")throw Error("HiT figure 4 revision resolution regression");

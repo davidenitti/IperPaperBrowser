@@ -86,6 +86,31 @@ const IperPaperCore=(function createCore(){
   }catch{}
   return matches.size===1?[...matches][0]:paper;
  }
+ // arXiv can serve the HTML at an unversioned URL while placing artwork
+ // under the actual revision directory. Derive it from trusted same-paper
+ // HTML metadata and the printed arXiv version header, not a guessed v1.
+ function htmlAssetBase(source,metadata=[],header=""){
+  try{
+   const u=new URL(source);
+   if(u.origin!=="https://arxiv.org"||!u.pathname.startsWith("/html/"))return source;
+   const sourceId=u.pathname.slice(6).replace(/\/$/,"");
+   if(!id.test(sourceId))return source;
+   const revisions=new Set();
+   function add(raw){
+    let candidate=norm(raw).replace(/^arxiv:\s*/i,"");
+    if(/^https?:\/\//i.test(candidate)){
+     const v=new URL(candidate);
+     if(v.origin!==u.origin)return;
+     candidate=v.pathname.replace(/^\/(?:html|abs|pdf)\//,"").replace(/\.pdf$/i,"").replace(/\/$/,"");
+    }
+    if(id.test(candidate)&&versioned(candidate)&&base(candidate)===base(sourceId))revisions.add(candidate);
+   }
+   for(const v of metadata){try{add(v);}catch{}}
+   for(const m of String(header).slice(0,12000).matchAll(/\barXiv\s*:\s*((?:\d{4}\.\d{4,5}|[a-z][a-z.-]*\/\d{7})v[1-9]\d*)\s*\[[a-z.-]+(?:\.[a-z-]+)?\]/gi))add(m[1]);
+   if(versioned(sourceId))return "https://arxiv.org/html/"+sourceId+"/";
+   return "https://arxiv.org/html/"+(revisions.size===1?[...revisions][0]:sourceId)+"/";
+  }catch{return source;}
+ }
  function safeAsset(raw,source){
   if(typeof raw!=="string"||!raw.trim())return null;
   try{
@@ -179,6 +204,6 @@ const IperPaperCore=(function createCore(){
    return value.replace(/[\]}]+$/,"");
   }))];
  }
- return {norm,id,base,versioned,key,typed,label,ref,resolveLink,paperId,assetVersion,safeAsset,citationKeys,citationLabel,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
+ return {norm,id,base,versioned,key,typed,label,ref,resolveLink,paperId,assetVersion,htmlAssetBase,safeAsset,citationKeys,citationLabel,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperCore;
