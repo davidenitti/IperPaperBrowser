@@ -393,7 +393,28 @@ const IperPaperHighlight=(()=>{
  }
  // Read existing highlights from the site's DOM. No shadow annotations,
  // saved rectangles or private API calls.
- const HIGHLIGHT_SELECTOR='[data-highlight-id],[data-highlight],[data-annotation-type="highlight"],[data-type="highlight"],[data-testid*="highlight"],.highlightAnnotation,.highlightEditor,.highlight-layer .highlight,.highlightLayer .highlight,[class*="highlight" i][data-annotation-id],[class*="highlight" i][data-note-id]';
+ const HIGHLIGHT_SELECTOR='[data-highlight-id],[data-highlight],[data-annotation-type="highlight" i],[data-type="highlight" i],[data-testid*="highlight" i],.highlightAnnotation,.highlightEditor,.highlight-layer .highlight,.highlightLayer .highlight,[class*="highlight" i][data-annotation-id],[class*="highlight" i][data-note-id],[data-note-id],[data-annotation-id]';
+ function coloredMark(el){
+  const style=el.ownerDocument.defaultView.getComputedStyle(el);
+  const c=[style.backgroundColor,style.fill].filter(Boolean);
+  return c.some(raw=>{
+   const m=raw.match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\s*\)$/);
+   return m&&Number(m[4]??1)>0&&Math.max(...m.slice(1,4).map(Number))-Math.min(...m.slice(1,4).map(Number))>25;
+  });
+ }
+ function eligibleMark(el){
+  if(el.closest(".linkAnnotation,.textLayer,[data-annotation-type='link'],[data-type='link']")&&!el.hasAttribute("data-highlight-id"))return false;
+  const labels=[el.getAttribute("class"),el.getAttribute("data-testid"),el.getAttribute("data-type"),el.getAttribute("data-annotation-type"),el.getAttribute("aria-label")].filter(Boolean).join(" ");
+  if(/\b(?:link|bookmark|citation|toolbar|button|menu)\b/i.test(labels)&&!/\bhighlight\b/i.test(labels))return false;
+  if(el.hasAttribute("data-highlight-id")||el.hasAttribute("data-highlight")||/highlight/i.test(labels))return true;
+  return !!annotationIdentity(el)&&(coloredMark(el)||[...el.querySelectorAll("div,span,rect,path")].slice(0,30).some(coloredMark));
+ }
+ function reportRemoval(code){
+  // Non-persistent and contains no paper text or annotation identifiers.
+  console.info("IperPaperBrowser highlight toggle:",code);
+  document.documentElement.setAttribute("data-iperpaper-highlight-status",code);
+ }
+
  function annotationIdentity(el){
   for(const name of ["data-highlight-id","data-annotation-id","data-note-id"]){
    const value=el.getAttribute(name);
@@ -407,11 +428,11 @@ const IperPaperHighlight=(()=>{
   for(const el of doc.elementsFromPoint(x,y)){
    if(el.closest("#iperpaper-browser-preview"))return null;
    const candidate=el.closest(HIGHLIGHT_SELECTOR);
-   if(candidate&&page.contains(candidate))hits.add(candidate);
+   if(candidate&&page.contains(candidate)&&eligibleMark(candidate))hits.add(candidate);
   }
   // Some PDF annotation layers are not pointer-interactive.
   for(const el of page.querySelectorAll(HIGHLIGHT_SELECTOR)){
-   if(el.closest(".textLayer")&& !annotationIdentity(el))continue;
+   if(!eligibleMark(el))continue;
    if(!visible(doc,el))continue;
    if([...el.getClientRects()].some(r=>r.width>0&&r.height>0&&contains(r,x,y,1)))hits.add(el);
   }
@@ -452,46 +473,124 @@ const IperPaperHighlight=(()=>{
   }
   return controls.size===1?[...controls.keys()][0]:null;
  }
- function annotationPanels(doc,target,before){
-  const bounds=target.getBoundingClientRect(),roots=new Set([target]);
-  const ids=new Set();
-  for(const el of [target,target.parentElement]){
-   if(!el)continue;
-   for(const key of ["aria-controls","aria-describedby"])for(const id of (el.getAttribute(key)||"").split(/\s+/))if(id)ids.add(id);
+ const PANEL_SELECTOR='[role=dialog],[role=menu],[role=toolbar],[role=tooltip],[data-radix-popper-content-wrapper],[data-state=open]';
+ function localPanel(doc,root,bounds){
+  if(!root||root===doc.body||root===doc.documentElement||!visible(doc,root))return false;
+  const r=root.getBoundingClientRect();
+  return r.width<=750&&r.height<=450&&r.right>=bounds.left-180&&r.left<=bounds.right+180&&r.bottom>=bounds.top-180&&r.top<=bounds.bottom+180;
+ }
+ function annotationPanels(doc,target,before,bounds){
+  const roots=new Set(target.isConnected?[target]:[]);
+  for(let el=target;el&&el!==doc.body;el=el.parentElement){
+   for(const key of ["aria-controls","aria-describedby"])for(const id of (el.getAttribute(key)||"").split(/\s+/)){
+    const root=id&&doc.getElementById(id);if(root&&visible(doc,root))roots.add(root);
+   }
+   if(el!==target&&el.matches(PAGE))break;
   }
-  for(const id of ids){const el=doc.getElementById(id);if(visible(doc,el))roots.add(el);}
-  for(const root of doc.querySelectorAll('[role=dialog],[role=menu],[role=toolbar],[role=tooltip],[data-radix-popper-content-wrapper],[data-state=open]')){
-   if(before.has(root)||root.contains(target)||!visible(doc,root))continue;
-   const r=root.getBoundingClientRect();
-   if(r.width>650||r.height>400||r.right<bounds.left-140||r.left>bounds.right+140||r.bottom<bounds.top-140||r.top>bounds.bottom+140)continue;
+  for(const root of doc.querySelectorAll(PANEL_SELECTOR)){
+   if(before.has(root)||root.contains(target)||!localPanel(doc,root,bounds))continue;
    roots.add(root);
   }
-  return [...roots].filter(el=>![...roots].some(other=>other!==el&&el.contains(other)));
+  // alphaXiv can render its note editor in a plain portal without ARIA roles.
+  // Search for explicitly named removal controls or a trash icon within a newly
+  // visible, local editor. Do not select unrelated already-visible controls.
+  for(const button of doc.querySelectorAll(NOTE_CONTROLS)){
+   if(before.has(button)||!localPanel(doc,button,bounds))continue;
+   const labels=actionName(button);
+   const trash=!!button.querySelector('svg.lucide-trash,svg.lucide-trash-2,svg[data-lucide="trash"],svg[data-lucide="trash-2"]');
+   if(!labels.some(isRemoveHighlight)&&!labels.some(isDeleteNote)&&!trash)continue;
+   let p=button.parentElement;
+   for(let i=0;p&&i<6;i++,p=p.parentElement){
+    if(p.contains(target)||!localPanel(doc,p,bounds))break;
+    if(p.querySelector("textarea,[contenteditable=true],[role=textbox],[data-note-content],[data-note-text]")||p.matches(PANEL_SELECTOR)||labels.some(isRemoveHighlight)){
+     roots.add(p);break;
+    }
+   }
+  }
+  return [...roots];
  }
- async function removeNativeHighlight(doc,target,active){
+ function markStillVisible(doc,target,page,identity,x,y){
+  if(!page?.isConnected)return null;
+  // Do not mistake a replaced React element for a successfully deleted note.
+  if(identity){
+   const same=[...page.querySelectorAll(HIGHLIGHT_SELECTOR)].filter(el=>annotationIdentity(el)===identity&&eligibleMark(el)&&visible(doc,el));
+   return same.length>0;
+  }
+  if(target.isConnected&&visible(doc,target)&&eligibleMark(target))return true;
+  const layer=page.querySelector(LAYER);
+  if(!layer)return null;
+  return !!nativeHighlightAt(doc,layer,x,y);
+ }
+ async function verifyRemoval(doc,target,active,point){
   const win=doc.defaultView,wait=ms=>new Promise(resolve=>win.setTimeout(resolve,ms));
-  const before=new Set([...doc.querySelectorAll('[role=dialog],[role=menu],[role=toolbar],[role=tooltip],[data-radix-popper-content-wrapper],[data-state=open]')].filter(el=>visible(doc,el)));
-  let action=deletionControls(doc,target,annotationPanels(doc,target,before));
-  if(action&&active()){action.click();return true;}
-  // Open the existing annotation's own editor, never a new note composer.
+  const page=target.closest(PAGE),identity=annotationIdentity(target),r=target.getBoundingClientRect();
+  const x=point?.x??(r.left+r.right)/2,y=point?.y??(r.top+r.bottom)/2;
+  const deadline=win.performance.now()+3000;let missing=0;
+  while(active()&&win.performance.now()<deadline){
+   await wait(100);
+   if(!active())return "interrupted";
+   const still=markStillVisible(doc,target,page,identity,x,y);
+   if(still===null)return "page-rerendered-unverified";
+   if(!still){if(++missing>=3)return "removed-from-view";}
+   else missing=0;
+  }
+  return active()?"delete-requested-highlight-still-visible":"interrupted";
+ }
+ async function removeNativeHighlight(doc,target,active,point){
+  const win=doc.defaultView,wait=ms=>new Promise(resolve=>win.setTimeout(resolve,ms));
+  const bounds=target.getBoundingClientRect();
+  const before=new Set([...doc.querySelectorAll(PANEL_SELECTOR+","+NOTE_CONTROLS)].filter(el=>visible(doc,el)));
+  const panels=()=>annotationPanels(doc,target,before,bounds);
+  async function commit(action){
+   if(!active()||!action?.isConnected)return false;
+   // Snapshot identity/geometry before dispatch: the handler can remove the node
+   // synchronously, so start verification while the target is still attached.
+   const verifying=verifyRemoval(doc,target,active,point);
+   reportRemoval("delete-action-invoked");
+   action.click();
+   const status=await verifying;
+   reportRemoval(status);
+   return status==="removed-from-view";
+  }
+  let action=deletionControls(doc,target,panels());
+  if(action&&active())return commit(action);
   const opener=target.closest("button,[role=button]")||target;
   if(!active()||!opener.isConnected)return false;
   hover(opener,true);
   for(let i=0;i<5&&active();i++){
-   await wait(60);action=deletionControls(doc,target,annotationPanels(doc,target,before));
-   if(action){action.click();return true;}
+   await wait(60);action=deletionControls(doc,target,panels());
+   if(action)return commit(action);
   }
   if(!active())return false;
   if(typeof opener.click==="function")opener.click();
-  else opener.dispatchEvent(new win.MouseEvent("click",{bubbles:true,cancelable:true,button:0}));
-  const deadline=win.performance.now()+1600;
+  else opener.dispatchEvent(new win.MouseEvent("click",{bubbles:true,cancelable:true,button:0,clientX:point?.x,clientY:point?.y}));
+  const deadline=win.performance.now()+2100,probed=new Set();
   while(active()&&win.performance.now()<deadline){
-   action=deletionControls(doc,target,annotationPanels(doc,target,before));
-   if(action){action.click();return true;}
+   const roots=panels();
+   action=deletionControls(doc,target,roots);
+   if(action)return commit(action);
+   // Icon-only delete buttons may expose a tooltip only on hover. Only probe
+   // controls in a newly opened annotation panel, and require an explicit label.
+   for(const root of roots){
+    for(const el of root.querySelectorAll(NOTE_CONTROLS)){
+     if(!active()||probed.has(el)||before.has(el)||!visible(doc,el)||!el.querySelector("svg"))continue;
+     probed.add(el);
+     const tipsBefore=tooltipLabels(doc,el);hover(el,true);
+     for(let i=0;i<8&&active()&&win.performance.now()<deadline;i++){
+      await wait(60);
+      const labels=[...actionName(el),...[...tooltipLabels(doc,el)].filter(([tip,t])=>tipsBefore.get(tip)!==t).map(([,t])=>t)];
+      if(labels.some(isRemoveHighlight)||labels.some(isDeleteNote)&&emptyHighlightEvidence(target,root)){
+       hover(el,false);
+       if(visible(doc,el))return commit(el);
+       break;
+      }
+     }
+     hover(el,false);
+    }
+   }
    await wait(60);
   }
-  // If the site requires confirmation or its delete action is ambiguous,
-  // keep its native annotation UI open; do not guess or create a duplicate.
+  if(active())reportRemoval("native-delete-control-not-verified");
   return false;
  }
  function install(doc,enabled,settings={}){
@@ -532,9 +631,11 @@ const IperPaperHighlight=(()=>{
     const token=++pending,route=win.location.href;
     snapshot=null;learning=null;learnPressed=null;
     const active=()=>token===pending&&enabled()&&win.location.href===route;
-    removeNativeHighlight(doc,existing,active).catch(()=>{});
+    reportRemoval("existing-highlight-detected");
+    removeNativeHighlight(doc,existing,active,{x:e.clientX,y:e.clientY}).catch(()=>reportRemoval("native-removal-error"));
     return;
    }
+   reportRemoval("no-existing-highlight-detected");
    // Do not steal context menus from other interactive native annotations.
    if(e.target.closest?.(".annotationEditorLayer button,.annotationLayer a,.linkAnnotation"))return;
    const old=snapshot;snapshot=null;
@@ -581,6 +682,6 @@ const IperPaperHighlight=(()=>{
    },0);
   },{capture:true});
  }
- return {sentence,rangeAt,selectedAt,isHighlightName,negativeLabel,iconIsHighlighter,nativeAction,fingerprint,learnedAction,activateNative,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,isRemoveHighlight,isDeleteNote,emptyHighlightEvidence,removeNativeHighlight,install};
+ return {sentence,rangeAt,selectedAt,isHighlightName,negativeLabel,iconIsHighlighter,nativeAction,fingerprint,learnedAction,activateNative,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,isRemoveHighlight,isDeleteNote,emptyHighlightEvidence,markStillVisible,removeNativeHighlight,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;

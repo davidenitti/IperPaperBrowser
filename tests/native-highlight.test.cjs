@@ -84,3 +84,11 @@ test("note removal requires empty-note evidence",()=>{
  assert.equal(H.emptyHighlightEvidence(target,root([{value:""}])),true);
  assert.equal(H.emptyHighlightEvidence(target,root([{value:"Keep this note"}])),false);
 });
+
+test("disappearance is not inferred if page was replaced",()=>{
+ assert.equal(H.markStillVisible({}, {},{isConnected:false},"data-note-id:n",0,0),null);
+});
+test("an absent native annotation identity is no longer visible",()=>{
+ const page={isConnected:true,querySelectorAll:()=>[]};
+ assert.equal(H.markStillVisible({}, {},page,"data-note-id:n",0,0),false);
+});
