@@ -8,6 +8,12 @@ One shared Manifest V3 codebase for Firefox and Chrome, without npm, a build ste
 
 **Initial user testing confirmed hover, caption retrieval and PDF artwork fallback in alphaXiv (DINOv3).** The compact layout and citation exclusion still need live validation. The adapter assumes accessible PDF.js annotation and text layers. Missing HTML, ambiguous references, unusual link destinations and changes to alphaXiv may prevent previews. Individual symbol explanations and PDF-only region detection are future work.
 
+## Firefox distribution build
+
+The [Build Firefox Extension](https://github.com/davidenitti/IperPaperBrowser/actions/workflows/build-firefox.yml) GitHub Actions workflow runs on pushes to main and can also be started manually. It uses Node.js 24 and Mozilla web-ext 10 to validate and package the extension. A temporary staging directory contains only runtime files and the license; the staged manifest removes Chrome-only background service worker and minimum Chrome version keys, without changing the shared source manifest.
+
+After a successful run, download the **IperPaperBrowser-Firefox** artifact and extract its outer ZIP. Upload the extension ZIP inside it to the [Mozilla Add-on Developer Hub](https://addons.mozilla.org/developers/) for signing. The artifact is unsigned and retained for 30 days; the workflow neither submits to Mozilla nor publishes an add-on. Increase the manifest version before submitting an updated version to Mozilla.
+
 ## Installation
 
 Download the repository using **Code → Download ZIP**, then extract it, or clone it:
