@@ -24,6 +24,9 @@ jobs:
           node-version: '24'
           package-manager-cache: false
 
+      - name: Run unit tests
+        run: node --test tests/*.test.cjs
+
       - name: Install web-ext
         run: npm install --global web-ext@10
 

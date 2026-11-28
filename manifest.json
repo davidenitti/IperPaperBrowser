@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "IperPaperBrowser",
-  "version": "0.1.24",
-  "description": "Hover equations, figures and tables in alphaXiv; click resolvable citations to open their papers.",
+  "version": "0.2.0",
+  "description": "Preview linked figures, equations and tables, open citations, and highlight text in alphaXiv.",
   "permissions": [
     "storage"
   ],
@@ -41,10 +41,11 @@
   "browser_specific_settings": {
     "gecko": {
       "id": "iperpaperbrowser@davidenitti.github.io",
-      "strict_min_version": "121.0",
+      "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [
-          "none"
+          "browsingActivity",
+          "websiteContent"
         ]
       }
     }

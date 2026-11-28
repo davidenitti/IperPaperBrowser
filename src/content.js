@@ -19,20 +19,22 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  const tableStyle=document.createElement("style");tableStyle.textContent=".card:has(.body[data-kind=table]){max-width:min(900px,calc(100vw - 24px));max-height:calc(100vh - 24px)}\n.card:has(.body[data-kind=table]) header{position:sticky;top:0;background:light-dark(#fff,#202124);z-index:1}\n.body[data-kind=table]{font-family:\"Times New Roman\",serif;font-size:13px;line-height:1.35}\n.body[data-kind=table] figure{margin:0}\n.body[data-kind=table] table{margin:7px auto 2px;border-collapse:collapse;font:inherit;width:max-content;max-width:none}\n.body[data-kind=table] td,.body[data-kind=table] th{border:0;padding:2px 6px;font-weight:inherit;text-align:center;vertical-align:middle;white-space:nowrap}\n.body[data-kind=table] td:first-child,.body[data-kind=table] th:first-child{text-align:left}\n.body[data-kind=table] figcaption,.body[data-kind=table] caption{font:inherit;text-align:left;white-space:normal;margin:3px 0 6px}\n.body[data-kind=table] caption{caption-side:top}\n";
  tableStyle.textContent+=" .body[data-kind=table]{min-width:0;width:auto;max-width:100%;overflow-x:auto;overflow-y:visible}\n.body[data-kind=table] table{display:table!important}\n.body[data-kind=table] thead{display:table-header-group!important}\n.body[data-kind=table] tbody{display:table-row-group!important}\n.body[data-kind=table] tfoot{display:table-footer-group!important}\n.body[data-kind=table] tr{display:table-row!important}\n.body[data-kind=table] td,.body[data-kind=table] th{display:table-cell!important}\n.body[data-kind=table] caption{display:table-caption!important}\n";
  shadow.append(style,mathStyle,tableStyle,card);document.documentElement.append(host);
- let current=null,serial=0,showTimer,hideTimer,raf=0,mouse=null,route=location.href,enabled=true;
+ let current=null,serial=0,showTimer,hideTimer,raf=0,mouse=null,route=location.href,enabled=false;
  const cache=new Map(),resolved=new Map();
- chrome.storage.local.get({enabled:true},v=>{if(!chrome.runtime.lastError){enabled=v.enabled!==false;if(!enabled)close();}});
- chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes.enabled){enabled=changes.enabled.newValue!==false;if(!enabled)close();}});
+ chrome.storage.local.get({remoteEnabled:false},v=>{if(!chrome.runtime.lastError){enabled=v.remoteEnabled===true;if(!enabled)close();}});
+ chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes.remoteEnabled){enabled=changes.remoteEnabled.newValue===true;if(!enabled){cache.clear();resolved.clear();close();}}});
  function versionedId(){
   const id=C.paperId(location.href);if(!id)return null;
   return C.assetVersion(id,performance.getEntriesByType("resource").map(r=>r.name));
  }
  function loadPaper(id){
+  if(!enabled)return Promise.reject(Error("Reference previews are disabled."));
   if(cache.has(id))return cache.get(id);
   const promise=new Promise((resolve,reject)=>{
    chrome.runtime.sendMessage({type:"iperpaper:get-html",id},r=>{
     if(chrome.runtime.lastError){reject(Error(chrome.runtime.lastError.message));return;}
     if(!r||r.error){reject(Error(r?.error||"arXiv HTML unavailable."));return;}
+    if(!enabled){reject(Error("Reference previews are disabled."));return;}
     try{const index=P.parse(r.html,r.url);if(!index.count&&!index.citationCount)throw Error("No structured reference targets found.");resolved.set(id,index);if(resolved.size>3)resolved.delete(resolved.keys().next().value);resolve(index);}catch(e){reject(e);}
    });
   });
@@ -44,9 +46,6 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   return new Promise((resolve,reject)=>chrome.runtime.sendMessage({type:"iperpaper:get-image",url,id},r=>{
    if(chrome.runtime.lastError||!r?.data)reject(Error(r?.error||"Image unavailable"));else resolve(r.data);
   }));
- }
- function prefetchPaper(){
-  const id=versionedId();if(enabled&&id)loadPaper(id).catch(()=>{});
  }
  function textFor(link){
   const direct=C.norm(link.textContent);if(direct&&C.typed(direct))return {text:direct,context:direct};
@@ -373,12 +372,20 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    }catch{resolve(null);}
   }));
  }
- let pressedCitation=null;
+ let pressedCitation=null,bypassCitation=null,noticeTimer=0;
+ function citationFailed(intent){
+  if(location.href!==intent.route||!enabled)return;
+  bypassCitation={link:intent.link,route:intent.route,x:intent.x,y:intent.y,time:performance.now()};
+  let notice=document.getElementById("iperpaper-citation-status");
+  if(!notice){notice=document.createElement("div");notice.id="iperpaper-citation-status";notice.setAttribute("role","status");notice.style.cssText="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:min(420px,90vw);padding:10px 14px;border:1px solid #8888;border-radius:8px;background:#222;color:white;font:13px/1.5 system-ui;box-shadow:0 3px 14px #0005;pointer-events:none";document.documentElement.append(notice);}
+  notice.textContent="Could not open citation in a new tab. Click the same citation again to use alphaXiv’s original navigation.";
+  clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice.remove(),5500);
+ }
  // Snapshot before the reader's pointerdown handler can dismiss its card.
  window.addEventListener("pointerdown",e=>{pressedCitation=citationIntent(e);},{capture:true,passive:true});
- function openCitation(destination,id){
-  chrome.runtime.sendMessage({type:"iperpaper:open-citation",destination,id},r=>{
-   if(chrome.runtime.lastError||!r?.ok)console.warn("IperPaperBrowser: unable to open citation tab",chrome.runtime.lastError?.message||r?.error);
+ function openCitation(destination,intent){
+  chrome.runtime.sendMessage({type:"iperpaper:open-citation",destination,id:intent.id},r=>{
+   if(chrome.runtime.lastError||!r?.ok)citationFailed(intent);
   });
  }
  function onCitationClick(e){
@@ -387,6 +394,10 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   if(!enabled||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!e.isTrusted)return;
   const snapshot=pressedCitation;pressedCitation=null;
   const link=canonical(e.target)||(e.target.closest?.(PAGE)?linkAt(e.clientX,e.clientY):null);
+  if(bypassCitation){
+   const failed=bypassCitation;
+   if(failed.route===location.href&&performance.now()-failed.time<30000&&(link===failed.link||link&&Math.hypot(e.clientX-failed.x,e.clientY-failed.y)<12)){bypassCitation=null;return;}
+  }
   let intent=citationIntent(e);
   if(snapshot&&snapshot.route===location.href&&performance.now()-snapshot.time<1500&&Math.hypot(e.clientX-snapshot.x,e.clientY-snapshot.y)<12){
    const sameLink=link===snapshot.link;
@@ -399,19 +410,18 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   }
   if(!intent||!intent.id||!intent.destination&&!intent.title)return;
   e.preventDefault();e.stopImmediatePropagation();
-  if(intent.destination){openCitation(intent.destination,intent.id);return;}
+  if(intent.destination){openCitation(intent.destination,intent);return;}
   // Use exact-title arXiv lookup only on a user click; never guess a paper.
   (async()=>{
    const dest=intent.title&&intent.id?await searchTitle(intent.title,intent.id):null;
-   if(location.href!==intent.route)return;
+   if(location.href!==intent.route||!enabled)return;
    const safe=C.citationDestination(dest,intent.route);
-   if(safe)openCitation(safe,intent.id);
+   if(safe)openCitation(safe,intent);else citationFailed(intent);
    // Never invoke a native action that might replace the current reading tab.
-  })();
+  })().catch(()=>citationFailed(intent));
  }
  window.addEventListener("click",onCitationClick,{capture:true});
  document.addEventListener("scroll",e=>{if(!e.composedPath().includes(host)&&current)close();},{capture:true,passive:true});
  window.addEventListener("resize",close);window.addEventListener("popstate",close);
- prefetchPaper();
- setInterval(()=>{if(route!==location.href){route=location.href;close();prefetchPaper();}else if(current&&!current.isConnected)close();},500);
+ setInterval(()=>{if(route!==location.href){route=location.href;close();}else if(current&&!current.isConnected)close();},500);
 })();
