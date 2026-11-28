@@ -2,7 +2,7 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.3 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
+**Version 0.2.4 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
 
@@ -28,7 +28,7 @@ Hover linked table references to inspect their contents and captions reconstruct
 
 ### Theorem and statement previews
 
-Hover linked theorems, lemmas, propositions, corollaries and definitions to preview their statements, including mathematical notation, when structured arXiv HTML is available.
+Hover linked theorems, lemmas, propositions, corollaries and definitions to preview their statements, including mathematical notation, when matching arXiv HTML is available. If it is unavailable, the extension can crop a uniquely identified statement directly from rendered PDF pages (including adjacent pages). Older HTML revisions are not substituted.
 
 ### Citation navigation
 

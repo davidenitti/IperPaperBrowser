@@ -81,5 +81,79 @@ const IperPaperPDF=(()=>{
   trimmed.setAttribute("role","img");trimmed.setAttribute("aria-label","PDF region above figure "+key.split(":")[1]);
   wrap.append(trimmed);return wrap;
  }
- return {figure};
+ // Use the reader's own PDF pixels for statements whose matching HTML is
+ // unavailable. Require a unique heading and a recognizable following boundary.
+ function statementRegions(key,pages){
+  if(!/^(theorem|lemma|proposition|corollary|definition):[a-z]?\d+(?:\.\d+)*[a-z]?$/i.test(key))return null;
+  const [kind,num]=key.split(":"),escaped=num.replace(/\./g,"\\.");
+  const heading=new RegExp("^"+kind+"\\s+"+escaped+"(?=$|\\s|[(:.]\\s*[^\\d])","i");
+  const proof=new RegExp("^(?:the\\s+)?proof\\s+of\\s+(?:the\\s+)?"+kind+"\\s+"+escaped+"(?=$|\\s|[.:,])","i");
+  const standalone=/^(?:Proof[.:]|[A-Z]?\d+(?:\.\d+)*\s+[A-Z][A-Za-z].{2,80}$)/;
+  const pagesSorted=[...pages].sort((a,b)=>a.number-b.number);
+  const hits=[];
+  for(const p of pagesSorted)for(let i=0;i<p.rows.length;i++){
+   const r=p.rows[i],text=C.norm(r.text);
+   if(heading.test(text)&&C.typed(text)===key&&r.y>.025&&r.bottom<.97)hits.push({p,i});
+  }
+  if(hits.length!==1)return null;
+  const {p,i}=hits[0],start=p.rows[i];
+  const initial=pagesSorted.indexOf(p);
+  const regions=[];
+  // A full-width block is safe only when the text spans the center of the
+  // page. Refuse uncertain multi-column layout rather than include a neighbor.
+  const bodyRow=r=>r.y>.025&&r.bottom<.97&&!/^\d{1,4}$/.test(C.norm(r.text));
+  let foundWide=false;
+  for(let offset=0;offset<3;offset++){
+   const page=pagesSorted[initial+offset];
+   if(!page||page.number!==p.number+offset)return null;
+   const rows=page.rows.filter(bodyRow);
+   const from=offset===0?start.y:Math.min(...rows.map(r=>r.y));
+   if(!Number.isFinite(from))return null;
+   const block=rows.filter(r=>r.y>=from-.001);
+   const boundary=block.find(r=>{
+    if(offset===0&&Math.abs(r.y-start.y)<.003)return false;
+    const t=C.norm(r.text);
+    return proof.test(t)||standalone.test(t)||(/^(theorem|lemma|proposition|corollary|definition):/.test(C.typed(t)||"")&&C.typed(t)!==key);
+   });
+   const included=block.filter(r=>!boundary||r.y<boundary.y-.003);
+   if(included.some(r=>r.x<.42&&r.right>.58&&r.right-r.x>.46))foundWide=true;
+   if(included.length){
+    const left=Math.max(0,Math.min(...included.map(r=>r.x))-.025);
+    const right=Math.min(1,Math.max(...included.map(r=>r.right))+.025);
+    const top=Math.max(0,from-.008);
+    const last=Math.max(...included.map(r=>r.bottom));
+    const bottom=Math.min(.99,boundary?Math.min(boundary.y-.003,last+.012):last+.012);
+    if(bottom-top<.01||right-left<.08)return null;
+    regions.push({number:page.number,left,right,top,bottom});
+   }
+   if(boundary)return foundWide&&regions.length?regions:null;
+  }
+  return null;
+ }
+ function statement(key){
+  const pages=[],seen=new Set();
+  for(const page of document.querySelectorAll(".page[data-page-number],.pdfViewer [data-page-number]")){
+   const number=Number(page.getAttribute("data-page-number")),canvas=page.querySelector(".canvasWrapper canvas,canvas");
+   if(!Number.isInteger(number)||number<1||seen.has(number)||!canvas||canvas.width<100||canvas.height<100)continue;
+   const rows=lines(page,canvas);if(!rows.length)continue;
+   seen.add(number);pages.push({number,canvas,rows});
+  }
+  const regions=statementRegions(key,pages);if(!regions)return null;
+  const wrap=document.createElement("div");wrap.className="ip-pdf-fallback ip-statement-fallback";
+  for(const region of regions){
+   const {canvas}=pages.find(p=>p.number===region.number);
+   const sx=Math.max(0,Math.floor(region.left*canvas.width)),sy=Math.max(0,Math.floor(region.top*canvas.height));
+   const sw=Math.min(canvas.width-sx,Math.ceil(region.right*canvas.width)-sx),sh=Math.min(canvas.height-sy,Math.ceil(region.bottom*canvas.height)-sy);
+   if(sw<=0||sh<=0)return null;
+   const out=document.createElement("canvas"),scale=Math.min(1,1800/sw,1800/sh);
+   out.width=Math.max(1,Math.round(sw*scale));out.height=Math.max(1,Math.round(sh*scale));
+   try{out.getContext("2d").drawImage(canvas,sx,sy,sw,sh,0,0,out.width,out.height);}catch{return null;}
+   out.setAttribute("role","img");out.setAttribute("aria-label",key.replace(":"," ")+" — PDF page "+region.number);
+   wrap.append(out);
+  }
+  return wrap;
+ }
+ return {figure,statement,statementRegions};
 })();
+
+if(typeof module!=="undefined")module.exports=IperPaperPDF;

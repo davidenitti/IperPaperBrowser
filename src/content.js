@@ -236,6 +236,15 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
     fragment.prepend(note);
    }
   }
+  if(/^(theorem|lemma|proposition|corollary|definition)$/.test(kind)&&(!target||error||!fragment.childNodes.length)){
+   const crop=PDF.statement(key);
+   if(crop){fragment=document.createDocumentFragment();fragment.append(crop);error=null;}
+   else{
+    fragment=document.createDocumentFragment();
+    fragment.append(document.createTextNode("Statement preview unavailable. Open the linked statement and scroll through it to render its pages, then return and retry."));
+    error=null;
+   }
+  }
   if(error&&!fragment.childNodes.length)fragment.append(document.createTextNode("Preview unavailable: "+error.message));
   if(!fragment.textContent.trim()&&!fragment.querySelector("img,math,svg,canvas"))fragment.append(document.createTextNode("No preview content available."));
   if(!active())return;

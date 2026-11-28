@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 beta
+
+- Fall back to the currently rendered PDF for mathematical statements when matching arXiv HTML or the structured target is unavailable. Require a unique heading and a recognizable end boundary, including across adjacent rendered pages; do not silently substitute older HTML revisions.
+
 ## 0.2.3 beta
 
 - Support linked theorems, lemmas, propositions, corollaries and definitions, including section-style numbering such as Theorem 4.2 in arXiv:2605.26647. Preserve statement text, lists and mathematical notation without including the proof or adjacent section.
