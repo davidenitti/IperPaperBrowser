@@ -127,57 +127,10 @@ const IperPaperHighlight=(()=>{
   values.push(el.textContent);
   return values.map(x=>String(x||"").replace(/\s+/g," ").trim()).filter(Boolean);
  }
- function isHighlightName(label){
-  const t=String(label||"").trim().replace(/\s*\((?:[⌘⌥⇧⌃]|ctrl|cmd|alt|shift|[a-z0-9+ -]){1,20}\)\s*$/i,"").replace(/[-_]+/g," ").trim();
-  return /^(?:(?:add|create|save|apply|make)\s+(?:a\s+)?highlight|highlight(?:\s+(?:selected text|text|selection|in yellow|yellow|button|action))?|yellow highlight|highlight selected text|highlight text button|highlighter|highlight text selection|selection highlight|selection highlight button|highlight selection button)$/i.test(t);
- }
- function negativeLabel(label){
-  return /(?:\b(?:remove|delete|unhighlight|undo|settings|color picker|colour picker|ask ai|ask|comment|copy|note|translate|explain|share|sign in)\b)/i.test(label.replace(/[-_]+/g," "));
- }
- function iconIsHighlighter(el){
-  const icons=[...el.querySelectorAll("svg,[data-icon],[data-lucide],i")];
-  for(const icon of icons){
-   const names=["class","data-icon","data-lucide","aria-label","data-testid"].map(a=>icon.getAttribute(a)||"").join(" ");
-   if(/(?:^|[\s:_-])highlighter(?:$|[\s:_-])/i.test(names))return true;
-   // Lucide Highlighter's characteristic tip and barrel, independent of CSS classes.
-   const paths=[...icon.querySelectorAll("path[d]")].map(p=>p.getAttribute("d").replace(/[\s,l]/gi,"").toLowerCase());
-   if(paths.some(p=>p==="m911-66v3h9 3-3".replace(/\s/g,"")||p==="m911-66v3h93-3")&&paths.some(p=>p.startsWith("m2212-4.64.6")))return true;
-   // Some icon systems reference an SVG symbol instead of inline paths.
-   for(const use of icon.querySelectorAll("use")){
-    if(/(?:^|[-_:#])highlighter$/i.test(use.getAttribute("href")||use.getAttribute("xlink:href")||""))return true;
-   }
-  }
-  return false;
- }
  function visible(doc,el){
   if(!el||!el.isConnected||el.disabled||el.getAttribute("aria-disabled")==="true")return false;
   const r=el.getBoundingClientRect(),style=doc.defaultView.getComputedStyle(el);
   return !!(r.width&&r.height&&style.display!=="none"&&style.visibility!=="hidden"&&style.opacity!=="0");
- }
- function nearControls(doc,range){
-  const rect=range.getBoundingClientRect(),parts=[...range.getClientRects()];
-  const anchors=parts.length?[parts[0],parts.at(-1),rect]:[rect];
-  const candidates=[];
-  for(const el of doc.querySelectorAll("button,[role=button],[role=menuitem],[role=menuitemradio],[tabindex='0']")){
-   if(el.closest(".textLayer,.annotationLayer,#iperpaper-browser-preview")||!visible(doc,el))continue;
-   if(!el.matches("button,[role=button],[role=menuitem],[role=menuitemradio]")&&!el.querySelector("svg"))continue;
-   const r=el.getBoundingClientRect();
-   if(r.width>240||r.height>100||!anchors.some(a=>r.right>=a.left-160&&r.left<=a.right+160&&r.bottom>=a.top-160&&r.top<=a.bottom+160))continue;
-   const labels=actionName(el);
-   if(labels.some(negativeLabel))continue;
-   // An action can be a nested SVG trigger; prefer the actual clickable ancestor.
-   if(candidates.some(x=>x.el.contains(el)))continue;
-   const rank=labels.some(isHighlightName)?3:iconIsHighlighter(el)?2:0;
-   candidates.push({el,rank,labels});
-  }
-  return candidates;
- }
- function nativeAction(doc,range){
-  const matches=nearControls(doc,range).filter(x=>x.rank>0);
-  if(!matches.length)return null;
-  const rank=Math.max(...matches.map(x=>x.rank));
-  const top=matches.filter(x=>x.rank===rank);
-  return top.length===1?top[0].el:null;
  }
  function tooltipLabels(doc,el){
   const labels=new Map(),r=el.getBoundingClientRect();
@@ -198,92 +151,7 @@ const IperPaperHighlight=(()=>{
    if(Constructor)el.dispatchEvent(new Constructor(type,options));
   }
  }
- async function waitForAction(doc,range,sameSelection,previous,signature=null,previousIcons=new Set()){
-  const win=doc.defaultView,wait=ms=>new Promise(resolve=>win.setTimeout(resolve,ms));
-  const deadline=win.performance.now()+2600,probed=new Set();
-  while(sameSelection()&&win.performance.now()<deadline){
-   const action=signature?learnedAction(doc,range,signature,previousIcons):nativeAction(doc,range);if(action)return action;
-   // Probe only newly shown, small icon controls near the selected text.
-   // Never guess a button based on its order or color.
-   if(signature){await wait(60);continue;}
-   const candidate=nearControls(doc,range).find(x=>!x.rank&&!previous.has(x.el)&&!probed.has(x.el)&&x.el.querySelector("svg")&&x.labels.every(t=>t.length<=30));
-   if(!candidate){await wait(60);continue;}
-   const el=candidate.el;probed.add(el);
-   const before=tooltipLabels(doc,el);
-   hover(el,true);
-   let match=false;
-   for(let i=0;i<9&&sameSelection()&&win.performance.now()<deadline;i++){
-    await wait(60);
-    const labels=actionName(el),tips=[...tooltipLabels(doc,el)].filter(([tip,t])=>before.get(tip)!==t).map(([,t])=>t);
-    if([...labels,...tips].some(negativeLabel))break;
-    if(labels.some(isHighlightName)||tips.some(isHighlightName)){match=true;break;}
-   }
-   hover(el,false);
-   if(match&&sameSelection()&&visible(doc,el))return el;
-  }
-  return null;
- }
- // A learned icon stores only static SVG geometry, not selected paper text.
- function fingerprint(svg){
-  if(!svg||svg.localName!=="svg")return null;
-  const shapes=[...svg.querySelectorAll("path,rect,line,polyline,polygon,circle,ellipse,use")];
-  if(!shapes.length||shapes.length>40)return null;
-  const attrs=["d","x","y","x1","y1","x2","y2","cx","cy","r","rx","ry","width","height","points","transform","href","xlink:href"];
-  const geometry=shapes.map(shape=>[shape.localName,...attrs.map(a=>(shape.getAttribute(a)||"").replace(/\s+/g," ").trim())]);
-  const signature=JSON.stringify([svg.getAttribute("viewBox")||"",geometry]);
-  return signature.length<=12000?signature:null;
- }
- function iconAt(el){
-  if(!el)return null;
-  const direct=el.closest("svg");
-  if(direct)return direct;
-  let p=el;
-  for(let i=0;p&&i<3;i++,p=p.parentElement){
-   const icons=p.querySelectorAll("svg");
-   if(icons.length===1)return icons[0];
-   if(icons.length>1)break;
-  }
-  return null;
- }
- function iconControl(svg){
-  const semantic=svg.closest("button,[role=button],[role=menuitem],[role=menuitemradio],[tabindex='0']");
-  if(semantic&&semantic.querySelectorAll("svg").length===1)return semantic;
-  // Custom React div controls can be clicked via the icon's bubbling event.
-  return svg;
- }
- function nearSelection(doc,el,range){
-  if(!visible(doc,el)||el.closest(".textLayer,#iperpaper-browser-preview"))return false;
-  const r=el.getBoundingClientRect();
-  if(r.width>240||r.height>100)return false;
-  const parts=[...range.getClientRects()],bounds=range.getBoundingClientRect();
-  return [...parts,bounds].some(a=>r.right>=a.left-160&&r.left<=a.right+160&&r.bottom>=a.top-160&&r.top<=a.bottom+160);
- }
- function learnedAction(doc,range,signature,previous=new Set()){
-  if(!signature)return null;
-  const matches=new Set();
-  for(const svg of doc.querySelectorAll("svg")){
-   if(previous.has(svg)||!nearSelection(doc,svg,range)||fingerprint(svg)!==signature)continue;
-   const control=iconControl(svg);
-   if(actionName(control).some(negativeLabel))continue;
-   matches.add(control);
-  }
-  return matches.size===1?[...matches][0]:null;
- }
- function activateNative(el,sameSelection){
-  if(!el?.isConnected||!sameSelection())return false;
-  const win=el.ownerDocument.defaultView,r=el.getBoundingClientRect();
-  const options={bubbles:true,cancelable:true,composed:true,button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2,pointerType:"mouse",pointerId:1,isPrimary:true};
-  // Respect native handlers that implement the action on pointerdown/mousedown.
-  // Stop immediately if any handler consumes the selection or removes the control.
-  for(const type of ["pointerdown","mousedown","pointerup","mouseup","click"]){
-   if(!el.isConnected||!sameSelection())return true;
-   const Ctor=type.startsWith("pointer")?win.PointerEvent:win.MouseEvent;
-   if(Ctor)el.dispatchEvent(new Ctor(type,{...options,buttons:type.endsWith("down")?1:0,detail:1}));
-  }
-  return true;
- }
- // alphaXiv saves a colored selection as an empty note. Its composer is
- // distinct from a generic Highlight button; never submit typed note/AI text.
+ function negativeLabel(label){return /\b(?:remove|delete|undo|settings|ask|comment|copy|note|translate|explain|share|sign in)\b/i.test(label.replace(/[-_]+/g," "));}
  function isSaveNote(label){
   return /^(?:save|add|create)\s+(?:a\s+)?note(?:\s*(?:\(|\[)?(?:ctrl|control|cmd|command|⌘)\s*\+?\s*(?:enter|return|↵|↩|⏎)(?:\)|\])?)?$/i.test(String(label||"").replace(/[-_]+/g," ").replace(/\s+/g," ").trim());
  }
@@ -443,200 +311,26 @@ const IperPaperHighlight=(()=>{
   }
   return candidates.length===1?candidates[0]:null;
  }
- function isRemoveHighlight(label){
-  return /^(?:(?:delete|remove)\s+(?:this\s+)?highlight|unhighlight)(?:\s*\([^)]*\))?$/i.test(String(label||"").replace(/[-_]+/g," ").trim());
- }
- function isDeleteNote(label){
-  return /^(?:delete|remove)\s+(?:this\s+)?note(?:\s*\([^)]*\))?$/i.test(String(label||"").replace(/[-_]+/g," ").trim());
- }
- function emptyHighlightEvidence(target,root){
-  // A note with user-authored text is never automatically deleted.
-  const inputs=[...root.querySelectorAll("textarea,[contenteditable=true],[role=textbox]")];
-  if(inputs.some(el=>!noteEmpty(el)))return false;
-  const body=root.querySelector("[data-note-content],[data-note-text],[data-testid='note-content'],[data-testid='note-text']");
-  if(body&&!noteEmpty(body))return false;
-  const owner=target.closest("[data-note-content],[data-note-text],[data-has-note]")||target;
-  if(owner.getAttribute("data-has-note")==="true")return false;
-  for(const attr of ["data-note-content","data-note-text"]){
-   if(owner.hasAttribute(attr))return !owner.getAttribute(attr).trim();
-  }
-  return owner.getAttribute("data-has-note")==="false"||!!body||inputs.length>0;
- }
- function deletionControls(doc,target,roots){
-  const controls=new Map();
-  for(const root of roots){
-   for(const el of root.querySelectorAll(NOTE_CONTROLS)){
-    if(!visible(doc,el))continue;
-    const labels=actionName(el);
-    if(labels.some(isRemoveHighlight)||labels.some(isDeleteNote)&&emptyHighlightEvidence(target,root))controls.set(el,root);
-   }
-  }
-  return controls.size===1?[...controls.keys()][0]:null;
- }
- const PANEL_SELECTOR='[role=dialog],[role=menu],[role=toolbar],[role=tooltip],[data-radix-popper-content-wrapper],[data-state=open]';
- function localPanel(doc,root,bounds){
-  if(!root||root===doc.body||root===doc.documentElement||!visible(doc,root))return false;
-  const r=root.getBoundingClientRect();
-  return r.width<=750&&r.height<=450&&r.right>=bounds.left-180&&r.left<=bounds.right+180&&r.bottom>=bounds.top-180&&r.top<=bounds.bottom+180;
- }
- function annotationPanels(doc,target,before,bounds){
-  const roots=new Set(target.isConnected?[target]:[]);
-  for(let el=target;el&&el!==doc.body;el=el.parentElement){
-   for(const key of ["aria-controls","aria-describedby"])for(const id of (el.getAttribute(key)||"").split(/\s+/)){
-    const root=id&&doc.getElementById(id);if(root&&visible(doc,root))roots.add(root);
-   }
-   if(el!==target&&el.matches(PAGE))break;
-  }
-  for(const root of doc.querySelectorAll(PANEL_SELECTOR)){
-   if(before.has(root)||root.contains(target)||!localPanel(doc,root,bounds))continue;
-   roots.add(root);
-  }
-  // alphaXiv can render its note editor in a plain portal without ARIA roles.
-  // Search for explicitly named removal controls or a trash icon within a newly
-  // visible, local editor. Do not select unrelated already-visible controls.
-  for(const button of doc.querySelectorAll(NOTE_CONTROLS)){
-   if(before.has(button)||!localPanel(doc,button,bounds))continue;
-   const labels=actionName(button);
-   const trash=!!button.querySelector('svg.lucide-trash,svg.lucide-trash-2,svg[data-lucide="trash"],svg[data-lucide="trash-2"]');
-   if(!labels.some(isRemoveHighlight)&&!labels.some(isDeleteNote)&&!trash)continue;
-   let p=button.parentElement;
-   for(let i=0;p&&i<6;i++,p=p.parentElement){
-    if(p.contains(target)||!localPanel(doc,p,bounds))break;
-    if(p.querySelector("textarea,[contenteditable=true],[role=textbox],[data-note-content],[data-note-text]")||p.matches(PANEL_SELECTOR)||labels.some(isRemoveHighlight)){
-     roots.add(p);break;
-    }
-   }
-  }
-  return [...roots];
- }
- function markStillVisible(doc,target,page,identity,x,y){
-  if(!page?.isConnected)return null;
-  // Do not mistake a replaced React element for a successfully deleted note.
-  if(identity){
-   const same=[...page.querySelectorAll(HIGHLIGHT_SELECTOR)].filter(el=>annotationIdentity(el)===identity&&eligibleMark(el)&&visible(doc,el));
-   return same.length>0;
-  }
-  if(target.isConnected&&visible(doc,target)&&eligibleMark(target))return true;
-  const layer=page.querySelector(LAYER);
-  if(!layer)return null;
-  return !!nativeHighlightAt(doc,layer,x,y);
- }
- async function verifyRemoval(doc,target,active,point){
-  const win=doc.defaultView,wait=ms=>new Promise(resolve=>win.setTimeout(resolve,ms));
-  const page=target.closest(PAGE),identity=annotationIdentity(target),r=target.getBoundingClientRect();
-  const x=point?.x??(r.left+r.right)/2,y=point?.y??(r.top+r.bottom)/2;
-  const deadline=win.performance.now()+3000;let missing=0;
-  while(active()&&win.performance.now()<deadline){
-   await wait(100);
-   if(!active())return "interrupted";
-   const still=markStillVisible(doc,target,page,identity,x,y);
-   if(still===null)return "page-rerendered-unverified";
-   if(!still){if(++missing>=3)return "removed-from-view";}
-   else missing=0;
-  }
-  return active()?"delete-requested-highlight-still-visible":"interrupted";
- }
- async function removeNativeHighlight(doc,target,active,point){
-  const win=doc.defaultView,wait=ms=>new Promise(resolve=>win.setTimeout(resolve,ms));
-  const bounds=target.getBoundingClientRect();
-  const before=new Set([...doc.querySelectorAll(PANEL_SELECTOR+","+NOTE_CONTROLS)].filter(el=>visible(doc,el)));
-  const panels=()=>annotationPanels(doc,target,before,bounds);
-  async function commit(action){
-   if(!active()||!action?.isConnected)return false;
-   // Snapshot identity/geometry before dispatch: the handler can remove the node
-   // synchronously, so start verification while the target is still attached.
-   const verifying=verifyRemoval(doc,target,active,point);
-   reportRemoval("delete-action-invoked");
-   action.click();
-   const status=await verifying;
-   reportRemoval(status);
-   return status==="removed-from-view";
-  }
-  let action=deletionControls(doc,target,panels());
-  if(action&&active())return commit(action);
-  const opener=target.closest("button,[role=button]")||target;
-  if(!active()||!opener.isConnected)return false;
-  hover(opener,true);
-  for(let i=0;i<5&&active();i++){
-   await wait(60);action=deletionControls(doc,target,panels());
-   if(action)return commit(action);
-  }
-  if(!active())return false;
-  if(typeof opener.click==="function")opener.click();
-  else opener.dispatchEvent(new win.MouseEvent("click",{bubbles:true,cancelable:true,button:0,clientX:point?.x,clientY:point?.y}));
-  const deadline=win.performance.now()+2100,probed=new Set();
-  while(active()&&win.performance.now()<deadline){
-   const roots=panels();
-   action=deletionControls(doc,target,roots);
-   if(action)return commit(action);
-   // Icon-only delete buttons may expose a tooltip only on hover. Only probe
-   // controls in a newly opened annotation panel, and require an explicit label.
-   for(const root of roots){
-    for(const el of root.querySelectorAll(NOTE_CONTROLS)){
-     if(!active()||probed.has(el)||before.has(el)||!visible(doc,el)||!el.querySelector("svg"))continue;
-     probed.add(el);
-     const tipsBefore=tooltipLabels(doc,el);hover(el,true);
-     for(let i=0;i<8&&active()&&win.performance.now()<deadline;i++){
-      await wait(60);
-      const labels=[...actionName(el),...[...tooltipLabels(doc,el)].filter(([tip,t])=>tipsBefore.get(tip)!==t).map(([,t])=>t)];
-      if(labels.some(isRemoveHighlight)||labels.some(isDeleteNote)&&emptyHighlightEvidence(target,root)){
-       hover(el,false);
-       if(visible(doc,el))return commit(el);
-       break;
-      }
-     }
-     hover(el,false);
-    }
-   }
-   await wait(60);
-  }
-  if(active())reportRemoval("native-delete-control-not-verified");
-  return false;
- }
- function install(doc,enabled,settings={}){
-  const win=doc.defaultView;let pending=0,snapshot=null,learning=null,learnPressed=null;
-  function cancel(){pending++;snapshot=null;learning=null;learnPressed=null;}
+ function install(doc,enabled){
+  const win=doc.defaultView;let pending=0,snapshot=null;
+  function cancel(){pending++;snapshot=null;}
   win.addEventListener("pointerdown",e=>{
    if(!e.isTrusted)return;
-   if(e.button===0&&learning&&settings.isLearning?.()&&win.location.href===learning.route&&win.performance.now()-learning.time<30000){
-    const svg=iconAt(e.target),control=svg&&iconControl(svg);
-    const signature=svg&&fingerprint(svg);
-    if(signature&&nearSelection(doc,svg,learning.range)&&!learning.previousIcons.has(svg)&&!actionName(control).some(negativeLabel)){
-     learnPressed={svg,control,signature};return;
-    }
-   }
    cancel();
    if(e.button!==2||e.shiftKey||!enabled())return;
    const layer=layerAt(doc,e.clientX,e.clientY);
    if(layer)snapshot={layer,range:selectedAt(doc,layer,e.clientX,e.clientY),x:e.clientX,y:e.clientY};
   },{capture:true,passive:true});
-  win.addEventListener("click",e=>{
-   if(!e.isTrusted||e.button!==0||!learnPressed||!learning||!settings.isLearning?.())return;
-   const learned=learnPressed;
-   if(e.composedPath().includes(learned.svg)||e.composedPath().includes(learned.control)){
-    settings.learn?.(learned.signature);cancel();
-    // Allow this real click to reach alphaXiv and create its native annotation.
-   }
-  },{capture:true});
   win.addEventListener("keydown",cancel,{capture:true});
   win.addEventListener("contextmenu",e=>{
    if(e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||!enabled()||e.button!==2)return;
    if(e.target.closest?.("input,textarea,[contenteditable=true],#iperpaper-browser-preview"))return;
    const layer=layerAt(doc,e.clientX,e.clientY);
    if(!layer)return;
-   // Toggle native highlights before creating a new selection.
-   const existing=nativeHighlightAt(doc,layer,e.clientX,e.clientY);
-   if(existing){
-    e.preventDefault();e.stopImmediatePropagation();
-    const token=++pending,route=win.location.href;
-    snapshot=null;learning=null;learnPressed=null;
-    const active=()=>token===pending&&enabled()&&win.location.href===route;
-    reportRemoval("existing-highlight-detected");
-    removeNativeHighlight(doc,existing,active,{x:e.clientX,y:e.clientY}).catch(()=>reportRemoval("native-removal-error"));
-    return;
+   // Leave existing annotations under the site's own controls.
+   if(nativeHighlightAt(doc,layer,e.clientX,e.clientY)){
+    reportRemoval("existing-highlight-use-native-controls");return;
    }
-   reportRemoval("no-existing-highlight-detected");
-   // Do not steal context menus from other interactive native annotations.
    if(e.target.closest?.(".annotationEditorLayer button,.annotationLayer a,.linkAnnotation"))return;
    const old=snapshot;snapshot=null;
    const saved=old?.layer===layer&&Math.hypot(old.x-e.clientX,old.y-e.clientY)<8?old.range:null;
@@ -644,44 +338,25 @@ const IperPaperHighlight=(()=>{
    if(!range)return;
    const selection=doc.getSelection();if(!selection)return;
    e.preventDefault();e.stopImmediatePropagation();
-   const previous=new Set(nearControls(doc,range).map(x=>x.el));
-   const previousIcons=new Set([...doc.querySelectorAll('svg')].filter(el=>visible(doc,el)));
-   const learningMode=!!settings.isLearning?.();
    selection.removeAllRanges();selection.addRange(range);
    const token=++pending,route=win.location.href;
-   if(learningMode)learning={route,range:range.cloneRange(),previousIcons,time:win.performance.now()};
    const sameSelection=()=>token===pending&&enabled()&&win.location.href===route&&layer.isConnected&&selection.rangeCount===1&&!selection.isCollapsed&&
     selection.getRangeAt(0).startContainer===range.startContainer&&selection.getRangeAt(0).startOffset===range.startOffset&&
     selection.getRangeAt(0).endContainer===range.endContainer&&selection.getRangeAt(0).endOffset===range.endOffset;
-   // Selectionchange is dispatched by the browser. Some readers also update
-   // their selection toolbar on left mouseup; notify that existing listener.
-   win.setTimeout(()=>{
+   win.setTimeout(async()=>{
     if(!sameSelection())return;
-    const target=range.endContainer.parentElement||layer;
-    const box=range.getBoundingClientRect();
+    const target=range.endContainer.parentElement||layer,box=range.getBoundingClientRect();
     target.dispatchEvent(new win.MouseEvent("mouseup",{bubbles:true,cancelable:true,button:0,buttons:0,clientX:Math.round(box.right),clientY:Math.round(box.bottom)}));
-    (async()=>{
-     // Prefer the actual native note composer, even if an old icon calibration exists.
+    try{
      const note=await waitForNoteSave(doc,range,sameSelection);
-     if(!sameSelection())return;
-     if(note.action){
-      const composer=findNoteComposer(doc,range);
-      if(!composer||!composer.root.contains(note.action)||!noteEmpty(composer.input)||modeOf(composer.note,composer.ask)!=="note")return;
-      // The native button's click handler saves the empty colored note.
-      // Avoid synthetic mouseup on the PDF, which could reopen the composer.
-      pending++;note.action.click();return;
-     }
-     if(note.handled||learningMode)return;
-     const signature=settings.signature?.()||null;
-     const action=await waitForAction(doc,range,sameSelection,previous,signature,previousIcons);
-     if(!sameSelection())return;
-     if(action){activateNative(action,sameSelection);pending++;return;}
-     console.debug("IperPaperBrowser: native save control not identified; use the selection toolbar.");
-    })().catch(()=>{});
-
+     if(!sameSelection()||!note.action)return;
+     const composer=findNoteComposer(doc,range);
+     if(!composer||!composer.root.contains(note.action)||!noteEmpty(composer.input)||modeOf(composer.note,composer.ask)!=="note")return;
+     pending++;note.action.click();
+    }catch(error){console.debug("IperPaperBrowser: native note save unavailable",error);}
    },0);
   },{capture:true});
  }
- return {sentence,rangeAt,selectedAt,isHighlightName,negativeLabel,iconIsHighlighter,nativeAction,fingerprint,learnedAction,activateNative,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,isRemoveHighlight,isDeleteNote,emptyHighlightEvidence,markStillVisible,removeNativeHighlight,install};
+ return {sentence,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;

@@ -31,3 +31,13 @@ test("same paper cannot be opened from citation handler",()=>{
  handler({type:"iperpaper:open-citation",id:"2611.22962",destination:"https://arxiv.org/abs/2611.22962v2"},{url:"https://www.alphaxiv.org/pdf/2611.22962",tab:{id:5}},r=>reply=r);
  assert.equal(tabs.length,0);assert.ok(reply.error);
 });
+
+test("network requests are rejected without explicit opt-in",()=>{
+ let handler;let reply;
+ const chrome={runtime:{onMessage:{addListener(fn){handler=fn;}}},storage:{local:{get(defaults,cb){cb(defaults);}}}};
+ vm.runInNewContext(fs.readFileSync(require.resolve("../src/background.js"),"utf8"),{IperPaperCore:core,chrome,URL});
+ for(const type of ["iperpaper:get-html","iperpaper:get-image","iperpaper:lookup-title"]){
+  handler({type,id:"2611.22962"},{url:"https://www.alphaxiv.org/pdf/2611.22962"},r=>reply=r);
+  assert.match(reply.error,/disabled/);
+ }
+});

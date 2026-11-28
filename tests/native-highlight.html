@@ -1,9 +1,9 @@
-<!doctype html><meta charset="utf-8"><title>Native highlight fixture</title>
+<!doctype html><meta charset="utf-8"><title>Native note fixture</title>
 <div class="page" data-page-number="1"><div class="textLayer" style="font:18px serif;width:650px;line-height:32px"><span>First sentence. We use Fig. 3 to demonstrate</span><br><span>the method. Last sentence.</span></div></div>
-<div role="toolbar" id="toolbar" hidden><button><svg class="lucide lucide-highlighter" width="24" height="24" viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></button><button>Ask AI</button></div><pre id="result">Right-click “method” or run the fixture in browser automation.</pre>
+<div role="toolbar" id="toolbar" hidden><textarea placeholder="Ask AI a question, or save a note."></textarea><button aria-selected="true">Note</button><button aria-selected="false">Ask AI</button><button aria-label="Save note">Save note</button></div><pre id="result">Right-click method.</pre>
 <script src="../src/native-highlight.js"></script><script>
-const layer=document.querySelector(".textLayer"),toolbar=document.querySelector("#toolbar");
+const toolbar=document.querySelector("#toolbar");
 document.addEventListener("selectionchange",()=>{toolbar.hidden=getSelection().isCollapsed;});
-toolbar.querySelector("button").onclick=()=>{document.querySelector("#result").textContent="Native action: "+getSelection().toString();};
+toolbar.querySelector('[aria-label="Save note"]').onclick=()=>{document.querySelector("#result").textContent="Native save: "+getSelection().toString();};
 IperPaperHighlight.install(document,()=>true);
 </script>

@@ -1,0 +1,10 @@
+# Changelog
+
+## 0.2.0 beta
+
+- Opt-in on-demand arXiv requests and accurate Firefox data declarations.
+- Firefox minimum version raised to 140 for built-in consent.
+- Citation failure notice and native navigation retry.
+- Simplified native note creation; removed unsafe automatic deletion and obsolete icon calibration.
+- All Node unit tests in the Firefox build workflow.
+- Updated README and privacy policy.
