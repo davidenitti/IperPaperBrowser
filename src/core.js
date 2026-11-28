@@ -3,11 +3,11 @@ const IperPaperCore=(function createCore(){
  const norm=s=>String(s??"").replace(/[\u00ad\u200b-\u200f\u2060\ufeff]/g,"").replace(/\s+/g," ").trim();
  const id=/^(?:\d{4}\.\d{4,5}|[a-z][a-z.-]*\/\d{7})(?:v[1-9]\d*)?$/i;
  const base=s=>s.replace(/v\d+$/i,""), versioned=s=>/v[1-9]\d*$/i.test(s);
- const kinds={figure:"figure",fig:"figure",table:"table",tab:"table",equation:"equation",eq:"equation",theorem:"theorem",thm:"theorem",lemma:"lemma",lem:"lemma",proposition:"proposition",prop:"proposition",corollary:"corollary",cor:"corollary",definition:"definition",def:"definition"};
+ const kinds={figure:"figure",fig:"figure",table:"table",tab:"table",equation:"equation",eq:"equation",theorem:"theorem",thm:"theorem",lemma:"lemma",lem:"lemma",proposition:"proposition",prop:"proposition",corollary:"corollary",cor:"corollary",definition:"definition",def:"definition",fact:"fact",remark:"remark",rem:"remark"};
  const key=(k,n)=>k+":"+String(n).toLowerCase();
  const number="[A-Z]?\\d+(?:\\.\\d+)*(?:[a-z])?";
  function typed(s){
-  const m=norm(s).match(new RegExp("^(Figure|Fig\\.?|Table|Tab\\.?|Equation|Eq\\.?|Theorem|Thm\\.?|Lemma|Lem\\.?|Proposition|Prop\\.?|Corollary|Cor\\.?|Definition|Def\\.?)\\s*\\(?("+number+")\\)?(?=$|[\\s:.,])","i"));
+  const m=norm(s).match(new RegExp("^(Figure|Fig\\.?|Table|Tab\\.?|Equation|Eq\\.?|Theorem|Thm\\.?|Lemma|Lem\\.?|Proposition|Prop\\.?|Corollary|Cor\\.?|Definition|Def\\.?|Fact|Remark|Rem\\.?)\\s*\\(?("+number+")\\)?(?=$|[\\s:.,])","i"));
   return m?key(kinds[m[1].toLowerCase().replace(".","")],m[2]):null;
  }
  function label(s){
@@ -17,7 +17,7 @@ const IperPaperCore=(function createCore(){
  function ref(s,href="",context=""){
   const t=norm(s);let dest=href;
   try{dest=decodeURIComponent(href);}catch{}
-  const h=dest.replace(/^.*#/,"").match(/^(figure|fig|table|tab|equation|eq|theorem|thm|lemma|lem|proposition|prop|corollary|cor|definition|def|cite|citation|bib)[.:-](.+)$/i);
+  const h=dest.replace(/^.*#/,"").match(/^(figure|fig|table|tab|equation|eq|theorem|thm|lemma|lem|proposition|prop|corollary|cor|definition|def|fact|remark|rem|cite|citation|bib)[.:-](.+)$/i);
   const kind=h?(/^(cite|citation|bib)$/i.test(h[1])?"citation":kinds[h[1].toLowerCase()]):null;
   // alphaXiv already provides citation hover cards. Never handle those links.
   if(kind==="citation")return null;
@@ -30,7 +30,7 @@ const IperPaperCore=(function createCore(){
    if(kind)return key(kind,n);
    if(/^\(\d+(?:\.\d+)*[a-z]?\)$/i.test(t))return key("equation",n);
    const esc=n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),c=norm(context);
-   const match=c.match(new RegExp("\\b(Figure|Fig\\.?|Table|Tab\\.?|Equation|Eq\\.?|Theorem|Thm\\.?|Lemma|Lem\\.?|Proposition|Prop\\.?|Corollary|Cor\\.?|Definition|Def\\.?)\\s*\\(?"+esc+"\\)?(?=$|[^\\w.]|\\.(?!\\d))","i"));
+   const match=c.match(new RegExp("\\b(Figure|Fig\\.?|Table|Tab\\.?|Equation|Eq\\.?|Theorem|Thm\\.?|Lemma|Lem\\.?|Proposition|Prop\\.?|Corollary|Cor\\.?|Definition|Def\\.?|Fact|Remark|Rem\\.?)\\s*\\(?"+esc+"\\)?(?=$|[^\\w.]|\\.(?!\\d))","i"));
    const bracket=new RegExp("\\[[^\\]]*\\b"+esc+"\\b[^\\]]*\\]").test(c);
    if(match&&!bracket)return key(kinds[match[1].toLowerCase().replace(".","")],n);
   }
@@ -58,7 +58,7 @@ const IperPaperCore=(function createCore(){
   const metadata=[...fromMetadata][0]||null;
   if(!href){
    if(!allowLabelOnly)return null;
-   const candidates=new Set([ref(text,"",context),...labels.map(x=>ref(x,"",context))].filter(k=>k&&/^(theorem|lemma|proposition|corollary|definition):/.test(k)));
+   const candidates=new Set([ref(text,"",context),...labels.map(x=>ref(x,"",context))].filter(k=>k&&/^(theorem|lemma|proposition|corollary|definition|fact|remark):/.test(k)));
    if(candidates.size>1||metadata&&candidates.size===1&&!candidates.has(metadata))return null;
    return metadata||[...candidates][0]||null;
   }
@@ -71,10 +71,19 @@ const IperPaperCore=(function createCore(){
    }
   }
   // A named destination with a conflicting type must not be overridden.
-  const type=fragment.match(/^(figure|fig|table|tab|equation|eq|theorem|thm|lemma|lem|proposition|prop|corollary|cor|definition|def)[.:-]/i);
+  const type=fragment.match(/^(figure|fig|table|tab|equation|eq|theorem|thm|lemma|lem|proposition|prop|corollary|cor|definition|def|fact|remark|rem)[.:-]/i);
   if(metadata&&type&&!metadata.startsWith(kinds[type[1].toLowerCase()]+":"))return null;
   if(primary&&metadata&&primary!==metadata)return null;
   return primary||metadata;
+ }
+ // A PDF's automatic reference label can disagree with the actual theorem
+ // environment. Only accept the known Lemma/Fact mismatch when no other
+ // statement shares the number and an actual HTML link confirms the Fact.
+ function statementAlias(request,keys,confirmed){
+  if(!/^lemma:[a-z]?\d+(?:\.\d+)+[a-z]?$/i.test(request))return null;
+  const n=request.split(":")[1],matches=[...new Set(keys)].filter(k=>/^(theorem|lemma|proposition|corollary|definition|fact|remark):/.test(k)&&k.split(":")[1]===n);
+  const candidate="fact:"+n;
+  return matches.length===1&&matches[0]===candidate&&confirmed.includes(candidate)?candidate:null;
  }
  function paperId(url){
   try{const u=new URL(url),m=u.pathname.match(/^\/pdf\/(.+?)\/?$/);return u.protocol==="https:"&&["alphaxiv.org","www.alphaxiv.org"].includes(u.hostname)&&m&&id.test(m[1])?m[1]:null;}catch{return null;}
@@ -135,7 +144,7 @@ const IperPaperCore=(function createCore(){
   let dest=String(href);try{dest=decodeURIComponent(dest);}catch{}
   const fragment=dest.replace(/^.*#/,""),keys=[];
   const named=fragment.match(/^(?:cite|citation|bib|bibitem)[.:-](.+)$/i);
-  if(/^(?:figure|fig|table|tab|equation|eq|theorem|thm|lemma|lem|proposition|prop|corollary|cor|definition|def|section|subsection|chapter|appendix)[.:-]/i.test(fragment))return [];
+  if(/^(?:figure|fig|table|tab|equation|eq|theorem|thm|lemma|lem|proposition|prop|corollary|cor|definition|def|fact|remark|rem|section|subsection|chapter|appendix)[.:-]/i.test(fragment))return [];
   if(named)keys.push("id:"+norm(named[1]).toLowerCase());
   for(const raw of [norm(text),...labels.map(norm)]){
    const bracket=raw.match(/^\[(\d+)\]$/),bare=raw.match(/^\d+$/);
@@ -144,7 +153,7 @@ const IperPaperCore=(function createCore(){
     const bracketContext=new RegExp("\\[[^\\]]*\\b"+raw+"\\b[^\\]]*\\]").test(norm(context));
     if((named||bracketContext)&&!ref(raw,href,context))keys.push("num:"+raw);
    }
-   if(/^[A-Za-z].*\b(?:19|20)\d{2}[a-z]?\)?$/i.test(raw)&&!/^(?:figure|fig|table|tab|equation|eq|theorem|thm|lemma|lem|proposition|prop|corollary|cor|definition|def|section|sec|appendix)\b/i.test(raw))keys.push("label:"+citationLabel(raw));
+   if(/^[A-Za-z].*\b(?:19|20)\d{2}[a-z]?\)?$/i.test(raw)&&!/^(?:figure|fig|table|tab|equation|eq|theorem|thm|lemma|lem|proposition|prop|corollary|cor|definition|def|fact|remark|rem|section|sec|appendix)\b/i.test(raw))keys.push("label:"+citationLabel(raw));
   }
   return [...new Set(keys)];
  }
@@ -209,6 +218,6 @@ const IperPaperCore=(function createCore(){
    return value.replace(/[\]}]+$/,"");
   }))];
  }
- return {norm,id,base,versioned,key,typed,label,ref,resolveLink,paperId,assetVersion,htmlAssetBase,safeAsset,citationKeys,citationLabel,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
+ return {norm,id,base,versioned,key,typed,label,ref,resolveLink,statementAlias,paperId,assetVersion,htmlAssetBase,safeAsset,citationKeys,citationLabel,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperCore;

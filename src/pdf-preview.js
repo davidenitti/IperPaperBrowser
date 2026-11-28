@@ -84,7 +84,7 @@ const IperPaperPDF=(()=>{
  // Use the reader's own PDF pixels for statements whose matching HTML is
  // unavailable. Require a unique heading and a recognizable following boundary.
  function statementRegions(key,pages){
-  if(!/^(theorem|lemma|proposition|corollary|definition):[a-z]?\d+(?:\.\d+)*[a-z]?$/i.test(key))return null;
+  if(!/^(theorem|lemma|proposition|corollary|definition|fact|remark):[a-z]?\d+(?:\.\d+)*[a-z]?$/i.test(key))return null;
   const [kind,num]=key.split(":"),escaped=num.replace(/\./g,"\\.");
   const heading=new RegExp("^"+kind+"\\s+"+escaped+"(?=$|\\s|[(:]|\\.(?!\\d))","i");
   const proof=new RegExp("^(?:the\\s+)?proof\\s+of\\s+(?:the\\s+)?"+kind+"\\s+"+escaped+"(?=$|\\s|[.:,])","i");
@@ -113,7 +113,7 @@ const IperPaperPDF=(()=>{
    const boundary=block.find(r=>{
     if(offset===0&&Math.abs(r.y-start.y)<.003)return false;
     const t=C.norm(r.text);
-    return proof.test(t)||standalone.test(t)||(/^(theorem|lemma|proposition|corollary|definition):/.test(C.typed(t)||"")&&C.typed(t)!==key);
+    return proof.test(t)||standalone.test(t)||(/^(theorem|lemma|proposition|corollary|definition|fact|remark):/.test(C.typed(t)||"")&&C.typed(t)!==key);
    });
    const included=block.filter(r=>!boundary||r.y<boundary.y-.003);
    if(included.some(r=>r.x<.42&&r.right>.58&&r.right-r.x>.46))foundWide=true;

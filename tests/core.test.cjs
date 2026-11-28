@@ -272,3 +272,20 @@ test("other mathematical statements keep distinct types",()=>{
  assert.equal(C.resolveLink("4.2","#lemma.4.2","Theorem 4.2",["Theorem 4.2"]),null);
  assert.deepEqual(C.citationKeys("4","#theorem.4","Theorem 4"),[]);
 });
+
+test("fact and remark references are recognized without interfering with citations",()=>{
+ assert.equal(C.typed("Fact 1.1 ([16, 4])."),"fact:1.1");
+ assert.equal(C.resolveLink("Fact 1.1","#page=1",""),"fact:1.1");
+ assert.equal(C.resolveLink("1.1","","Fact 1.1",[],true),"fact:1.1");
+ assert.equal(C.typed("Remark 1.4."),"remark:1.4");
+ assert.deepEqual(C.citationKeys("1","#fact.1","Fact 1"),[]);
+});
+test("lemma/fact fallback requires a unique numbered statement and confirmed HTML link",()=>{
+ const k="lemma:1.1",fact="fact:1.1";
+ assert.equal(C.statementAlias(k,[fact,"lemma:2.1"],[fact]),fact);
+ assert.equal(C.statementAlias(k,[fact,"theorem:1.1"],[fact]),null);
+ assert.equal(C.statementAlias(k,[fact,k],[fact]),null);
+ assert.equal(C.statementAlias(k,[fact],[]),null);
+ assert.equal(C.statementAlias("theorem:1.1",[fact],[fact]),null);
+ assert.equal(C.statementAlias("lemma:1",["fact:1"],["fact:1"]),null);
+});

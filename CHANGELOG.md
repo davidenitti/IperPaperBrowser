@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5 beta
+
+- Recognize facts and remarks, including their numbered HTML statements. Recover the PDF Lemma 1.1 / HTML Fact 1.1 label mismatch in arXiv:2611.11832 when the number uniquely identifies an explicitly linked Fact. Display the actual statement label; refuse ambiguous matches.
+
 ## 0.2.4 beta
 
 - Fall back to the currently rendered PDF for mathematical statements when matching arXiv HTML or the structured target is unavailable. Require a unique heading and a recognizable end boundary, including across adjacent rendered pages; do not silently substitute older HTML revisions.

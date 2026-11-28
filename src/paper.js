@@ -2,8 +2,8 @@
 const IperPaperPaper=(()=>{
  const C=IperPaperCore;
  const selectors={figure:".ltx_figure",table:".ltx_table",equation:".ltx_equation,.ltx_equationgroup"};
- const statementSelector=".ltx_theorem,.ltx_theorem_theorem,.ltx_theorem_lemma,.ltx_theorem_proposition,.ltx_theorem_corollary,.ltx_theorem_definition";
- const statementKey=k=>/^(theorem|lemma|proposition|corollary|definition):/.test(k||"");
+ const statementSelector=".ltx_theorem,.ltx_theorem_theorem,.ltx_theorem_lemma,.ltx_theorem_proposition,.ltx_theorem_corollary,.ltx_theorem_definition,.ltx_theorem_fact,.ltx_theorem_remark";
+ const statementKey=k=>/^(theorem|lemma|proposition|corollary|definition|fact|remark):/.test(k||"");
  const all=Object.values(selectors).concat(statementSelector).join(",");
  function statementLabel(el){
   const headings=el.querySelectorAll(".ltx_title_theorem,.ltx_title,.ltx_tag_theorem,h1,h2,h3,h4,h5,h6");
@@ -17,7 +17,7 @@ const IperPaperPaper=(()=>{
  function parse(html,url){
   // Template contents are inert; no remote script, image or stylesheet executes here.
   const template=document.createElement("template");template.innerHTML=html;
-  const doc=template.content,refs=new Map(),explicitEquations=new Map();
+  const doc=template.content,refs=new Map(),explicitEquations=new Map(),confirmedStatements=new Set();
   const versionMetadata=[...doc.querySelectorAll('meta[name="citation_arxiv_id" i],meta[name="arxiv_id" i],meta[name="dc.identifier" i],meta[name="citation_pdf_url" i],link[rel="canonical" i]')].map(el=>el.getAttribute("content")||el.getAttribute("href")||"");
   url=C.htmlAssetBase(url,versionMetadata,doc.textContent.slice(0,12000));
   function add(k,el){if(!k||!el)return;const list=refs.get(k)||[];if(!list.includes(el))list.push(el);refs.set(k,list);}
@@ -58,7 +58,10 @@ const IperPaperPaper=(()=>{
    if(!el)continue;
    if(el.matches(statementSelector)){
     const k=statementLabel(el),typed=C.typed(a.textContent),n=C.label(a.textContent);
-    if(k&&(!typed||typed===k)&&(!n||n===k.split(":")[1]))add(k,el);
+    if(k&&(!typed||typed===k)&&(!n||n===k.split(":")[1])){
+     add(k,el);
+     if(typed===k)confirmedStatements.add(k);
+    }
     continue;
    }
    const kind=Object.keys(selectors).find(k=>el.matches(selectors[k]));
@@ -101,9 +104,10 @@ const IperPaperPaper=(()=>{
    for(const k of keys)for(const destination of citations.get(k)||[])matches.add(destination);
    return matches.size===1?[...matches][0]:null;
   }
-  return {url,count:refs.size,citationCount:citations.size,citation,resolve(k){
+  return {url,count:refs.size,citationCount:citations.size,citation,statementLabel,resolve(k){
    // Explicit numbered targets take precedence over inferred reference links.
-   let list=explicitEquations.get(k)||refs.get(k)||[];
+   const alias=!refs.has(k)&&C.statementAlias(k,[...refs.keys()],[...confirmedStatements]);
+   let list=explicitEquations.get(k)||refs.get(k)||(alias?refs.get(alias):null)||[];
    list=list.filter(el=>!list.some(other=>other!==el&&el.contains(other)));
    return list.length===1?list[0]:null;
   }};
@@ -233,7 +237,7 @@ const IperPaperPaper=(()=>{
    if(node.nodeType!==1)return;
    if(kind==="equation"&&node.matches(".ltx_tag_equation,.ltx_eqn_eqno"))return;
    const math=node.namespaceURI===mathNS;
-   const statement=/^(theorem|lemma|proposition|corollary|definition)$/.test(kind);
+   const statement=/^(theorem|lemma|proposition|corollary|definition|fact|remark)$/.test(kind);
    const heading=statement&&node.matches(".ltx_title_theorem,.ltx_title,h1,h2,h3,h4,h5,h6");
    const tag=heading?"p":kind==="table"&&!math?tableTag(node):node.localName.toLowerCase();
    if(useKaTeX&&math&&tag==="math"&&typeof IperPaperMath!=="undefined"&&IperPaperMath.render(node,parent,node.getAttribute("display")==="block"))return;

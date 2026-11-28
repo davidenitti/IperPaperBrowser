@@ -127,3 +127,14 @@ const thmTarget=thmIndex.resolve("theorem:4.2");
 if(!thmTarget||thmTarget.id!=="Thm2"||!thmIndex.resolve("lemma:4.2"))throw Error("Theorem resolution failed");
 const thmPreview=IperPaperPaper.preview(thmTarget,thmIndex.url,"theorem");
 if(!thmPreview.querySelector("math")||thmPreview.querySelectorAll("li").length!==2||thmPreview.textContent.includes("Proof only."))throw Error("Theorem preview lost content or included proof");
+
+const factSource='<section><div class="ltx_theorem ltx_theorem_fact" id="fact-one"><h6 class="ltx_title ltx_title_theorem">Fact 1.1 (Prior result).</h6><div class="ltx_para"><p>Example statement with <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>n</mi></math> variables.</p></div></div><p>Based on <a href="#fact-one">Fact 1.1</a>.</p><div class="ltx_theorem ltx_theorem_lemma"><h6 class="ltx_title_theorem">Lemma 2.1.</h6><p>Other statement.</p></div></section>';
+const factIndex=IperPaperPaper.parse(factSource,"https://arxiv.org/html/2611.11832v1/");
+const factTarget=factIndex.resolve("lemma:1.1");
+if(!factTarget||factTarget.id!=="fact-one"||factIndex.statementLabel(factTarget)!=="fact:1.1"||factIndex.resolve("fact:1.1")!==factTarget)throw Error("Fact alias resolution failed");
+const factPreview=IperPaperPaper.preview(factTarget,factIndex.url,"lemma");
+if(!factPreview.querySelector("math")||!factPreview.textContent.includes("Example statement"))throw Error("Fact preview failed");
+const factConflict=IperPaperPaper.parse(factSource+'<div class="ltx_theorem ltx_theorem_theorem"><h6 class="ltx_title_theorem">Theorem 1.1.</h6><p>Competing statement.</p></div>',"https://arxiv.org/html/2611.11832v1/");
+if(factConflict.resolve("lemma:1.1"))throw Error("Ambiguous Fact alias accepted");
+const factDuplicate=IperPaperPaper.parse(factSource+'<div class="ltx_theorem ltx_theorem_fact"><h6 class="ltx_title_theorem">Fact 1.1.</h6><p>Duplicate statement.</p></div>',"https://arxiv.org/html/2611.11832v1/");
+if(factDuplicate.resolve("lemma:1.1"))throw Error("Duplicate Fact alias accepted");

@@ -209,7 +209,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
    if(!active())return;
    target=index.resolve(key);
    if(target){
-    const useKaTeX=/^(equation|theorem|lemma|proposition|corollary|definition)$/.test(kind)&&await IperPaperMath.ready();
+    const useKaTeX=/^(equation|theorem|lemma|proposition|corollary|definition|fact|remark)$/.test(kind)&&await IperPaperMath.ready();
     if(!active())return;
     fragment=P.preview(target,index.url,kind,useKaTeX);
     const artwork=await P.prepareArtwork(fragment,12000,url=>fetchAsset(url,id));
@@ -236,7 +236,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
     fragment.prepend(note);
    }
   }
-  if(/^(theorem|lemma|proposition|corollary|definition)$/.test(kind)&&(!target||error||!fragment.childNodes.length)){
+  if(/^(theorem|lemma|proposition|corollary|definition|fact|remark)$/.test(kind)&&(!target||error||!fragment.childNodes.length)){
    const crop=PDF.statement(key);
    if(crop){fragment=document.createDocumentFragment();fragment.append(crop);error=null;}
    else{
@@ -248,7 +248,9 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   if(error&&!fragment.childNodes.length)fragment.append(document.createTextNode("Preview unavailable: "+error.message));
   if(!fragment.textContent.trim()&&!fragment.querySelector("img,math,svg,canvas"))fragment.append(document.createTextNode("No preview content available."));
   if(!active())return;
-  header.textContent=kind[0].toUpperCase()+kind.slice(1)+" "+num;
+  const actualKey=target&&index?.statementLabel(target);
+  const [displayKind,displayNum]=(actualKey||key).split(":");
+  header.textContent=displayKind[0].toUpperCase()+displayKind.slice(1)+" "+displayNum;
   body.dataset.kind=kind;body.replaceChildren(fragment);card.scrollTop=0;card.scrollLeft=0;body.scrollTop=0;body.scrollLeft=0;
   host.style.display="block";position();suppressNative(link,key);
  }
@@ -260,7 +262,7 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   const {text,context}=textFor(link);
   const key=C.resolveLink(text,href,context,metadata(link),link.matches(".linkAnnotation,[data-annotation-id][role=link]")||!!link.closest(".annotationLayer"));
   // Only augment references not already handled by alphaXiv.
-  if(!key||! /^(figure|table|equation|theorem|lemma|proposition|corollary|definition):/.test(key)){if(current)close();return;}
+  if(!key||! /^(figure|table|equation|theorem|lemma|proposition|corollary|definition|fact|remark):/.test(key)){if(current)close();return;}
   close();current=link;const id=versionedId();if(!id){close();return;}
   // Start loading during the hover delay, without revealing a loading card.
   loadPaper(id).catch(()=>{});
