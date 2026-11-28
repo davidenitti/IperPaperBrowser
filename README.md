@@ -101,7 +101,7 @@ GitHub Actions runs unit tests, stages runtime files, runs Mozilla web-ext lint 
 
 ## Acknowledgements
 
-Thank you to GPT-6.2 (OpenAI) for its help with development, debugging, testing and documentation.
+The author gratefully acknowledges the assistance of OpenAI's GPT-6.2 in the development, implementation, debugging, testing, and documentation of IperPaperBrowser.
 
 ## License
 
