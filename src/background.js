@@ -90,9 +90,9 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   if(typeof message.destination!=="string"||message.destination.length>2048){reply({error:"Invalid citation destination."});return false;}
   openCitationTab(message.destination,sender,reply);return true;
  }
- // Check explicit consent before any privileged network request.
- chrome.storage.local.get({remoteEnabled:false},settings=>{
-  if(chrome.runtime.lastError||settings.remoteEnabled!==true){reply({error:"Reference previews are disabled."});return;}
+ // Respect the reference setting; Firefox separately obtains required consent at installation.
+ chrome.storage.local.get({remoteEnabled:true},settings=>{
+  if(chrome.runtime.lastError||settings.remoteEnabled===false){reply({error:"Reference previews are disabled."});return;}
   if(message.type==="iperpaper:lookup-title"){
    if(typeof message.title!=="string"||message.title.length<12||message.title.length>350){reply({error:"Invalid title."});return;}
    lookupTitle(message.title).then(xml=>reply({xml}),e=>reply({error:e.message||"Title lookup unavailable."}));return;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 beta
+
+- Restored default-enabled reference previews and HTML prefetching; existing explicit opt-outs remain respected.
+- Updated privacy and reviewer documentation; retained Firefox data declarations.
+
 ## 0.2.0 beta
 
 - Opt-in on-demand arXiv requests and accurate Firefox data declarations.

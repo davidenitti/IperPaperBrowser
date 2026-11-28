@@ -8,7 +8,7 @@ The Firefox packaging workflow copies runtime files into a temporary directory, 
 
 ## Network and HTML handling
 
-Reference features require explicit opt-in in the popup. The extension fetches arXiv HTML and same-paper images only when a reference is used, or queries export.arxiv.org for a clicked citation's title. The background script validates sender, paper ID, and permitted destinations. It checks the opt-in before making requests.
+Reference features are enabled by default, subject to Firefox's required installation consent. The extension prefetches arXiv HTML on PDF open and fetches same-paper images when needed, or queries export.arxiv.org for a clicked citation's title. The background script validates sender, paper ID, and permitted destinations. It checks the reference setting before making requests. Users can disable the feature in the popup.
 
 The linter may report UNSAFE_VAR_ASSIGNMENT at src/paper.js where fetched HTML is assigned to a detached HTML template. Template contents are inert and never inserted into the live page. The preview code rebuilds only allowed HTML, MathML and SVG elements, with restricted attributes and same-paper image URLs. Scripts, stylesheets, handlers, forms and arbitrary remote markup are not inserted. KaTeX uses trust:false, bounded expansion and bounded input length.
 

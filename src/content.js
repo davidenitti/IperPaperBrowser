@@ -21,8 +21,8 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  shadow.append(style,mathStyle,tableStyle,card);document.documentElement.append(host);
  let current=null,serial=0,showTimer,hideTimer,raf=0,mouse=null,route=location.href,enabled=false;
  const cache=new Map(),resolved=new Map();
- chrome.storage.local.get({remoteEnabled:false},v=>{if(!chrome.runtime.lastError){enabled=v.remoteEnabled===true;if(!enabled)close();}});
- chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes.remoteEnabled){enabled=changes.remoteEnabled.newValue===true;if(!enabled){cache.clear();resolved.clear();close();}}});
+ chrome.storage.local.get({remoteEnabled:true},v=>{if(!chrome.runtime.lastError){enabled=v.remoteEnabled!==false;if(enabled)prefetchPaper();else close();}});
+ chrome.storage.onChanged.addListener((changes,area)=>{if(area==="local"&&changes.remoteEnabled){enabled=changes.remoteEnabled.newValue!==false;if(enabled)prefetchPaper();else{cache.clear();resolved.clear();close();}}});
  function versionedId(){
   const id=C.paperId(location.href);if(!id)return null;
   return C.assetVersion(id,performance.getEntriesByType("resource").map(r=>r.name));
@@ -46,6 +46,9 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   return new Promise((resolve,reject)=>chrome.runtime.sendMessage({type:"iperpaper:get-image",url,id},r=>{
    if(chrome.runtime.lastError||!r?.data)reject(Error(r?.error||"Image unavailable"));else resolve(r.data);
   }));
+ }
+ function prefetchPaper(){
+  const id=versionedId();if(enabled&&id)loadPaper(id).catch(()=>{});
  }
  function textFor(link){
   const direct=C.norm(link.textContent);if(direct&&C.typed(direct))return {text:direct,context:direct};
@@ -426,5 +429,5 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
  window.addEventListener("click",onCitationClick,{capture:true});
  document.addEventListener("scroll",e=>{if(!e.composedPath().includes(host)&&current)close();},{capture:true,passive:true});
  window.addEventListener("resize",close);window.addEventListener("popstate",close);
- setInterval(()=>{if(route!==location.href){route=location.href;close();}else if(current&&!current.isConnected)close();},500);
+ setInterval(()=>{if(route!==location.href){route=location.href;close();prefetchPaper();}else if(current&&!current.isConnected)close();},500);
 })();

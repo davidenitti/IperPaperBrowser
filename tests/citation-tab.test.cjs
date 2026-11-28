@@ -32,9 +32,9 @@ test("same paper cannot be opened from citation handler",()=>{
  assert.equal(tabs.length,0);assert.ok(reply.error);
 });
 
-test("network requests are rejected without explicit opt-in",()=>{
+test("network requests are rejected when previews are disabled",()=>{
  let handler;let reply;
- const chrome={runtime:{onMessage:{addListener(fn){handler=fn;}}},storage:{local:{get(defaults,cb){cb(defaults);}}}};
+ const chrome={runtime:{onMessage:{addListener(fn){handler=fn;}}},storage:{local:{get(defaults,cb){assert.equal(defaults.remoteEnabled,true);cb({remoteEnabled:false});}}}};
  vm.runInNewContext(fs.readFileSync(require.resolve("../src/background.js"),"utf8"),{IperPaperCore:core,chrome,URL});
  for(const type of ["iperpaper:get-html","iperpaper:get-image","iperpaper:lookup-title"]){
   handler({type,id:"2611.22962"},{url:"https://www.alphaxiv.org/pdf/2611.22962"},r=>reply=r);

@@ -2,7 +2,7 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.0 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
+**Version 0.2.1 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
 
@@ -35,7 +35,7 @@ Reload the extension and refresh alphaXiv after updating the source. The codebas
 
 ## Usage
 
-Open the extension popup and enable **reference previews and citation links** to allow on-demand arXiv requests. This setting is off by default, including after updating from 0.1.x. Highlighting has a separate setting and does not require arXiv requests.
+**Reference previews and citation links** are enabled by default, subject to Firefox's required installation consent. Opening an alphaXiv PDF prefetches its arXiv HTML and caches the result for fast previews. Disable reference features in the popup to stop new requests. Highlighting has a separate setting, enabled by default, and does not require arXiv requests. Existing explicit opt-outs are respected.
 
 Hover linked equations, figures or tables; Escape dismisses the preview. Ordinary links retain native navigation. Resolvable citations are opened in a new foreground tab. Citation lookup may request the paper's bibliography on demand. If a citation lookup or tab opening fails, a message appears; click the same citation again within 30 seconds to allow alphaXiv's original navigation.
 
@@ -49,7 +49,7 @@ This is a beta, not a fully validated browser-store release. The reader integrat
 
 ## Privacy and permissions
 
-See [PRIVACY.md](PRIVACY.md) for the full disclosure. No analytics, project-operated backend, custom highlight storage or direct access to alphaXiv account credentials. The extension stores only its reference-feature and highlight settings; paper HTML, images and lookup results are cached in memory. Reference requests are opt-in and on demand. Public paper IDs and citation titles may be transmitted to arXiv. The site itself saves native annotations.
+See [PRIVACY.md](PRIVACY.md) for the full disclosure. No analytics, project-operated backend, custom highlight storage or direct access to alphaXiv account credentials. The extension stores only its reference-feature and highlight settings; paper HTML, images and lookup results are cached in memory. HTML is prefetched when a paper is opened if reference features are enabled; figure and title requests are made as needed. Public paper IDs and citation titles may be transmitted to arXiv. The site itself saves native annotations.
 
 ## Development
 
