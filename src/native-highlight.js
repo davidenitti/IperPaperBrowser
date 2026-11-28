@@ -198,13 +198,14 @@ const IperPaperHighlight=(()=>{
    if(Constructor)el.dispatchEvent(new Constructor(type,options));
   }
  }
- async function waitForAction(doc,range,sameSelection,previous){
+ async function waitForAction(doc,range,sameSelection,previous,signature=null,previousIcons=new Set()){
   const win=doc.defaultView,wait=ms=>new Promise(resolve=>win.setTimeout(resolve,ms));
   const deadline=win.performance.now()+2600,probed=new Set();
   while(sameSelection()&&win.performance.now()<deadline){
-   const action=nativeAction(doc,range);if(action)return action;
+   const action=signature?learnedAction(doc,range,signature,previousIcons):nativeAction(doc,range);if(action)return action;
    // Probe only newly shown, small icon controls near the selected text.
    // Never guess a button based on its order or color.
+   if(signature){await wait(60);continue;}
    const candidate=nearControls(doc,range).find(x=>!x.rank&&!previous.has(x.el)&&!probed.has(x.el)&&x.el.querySelector("svg")&&x.labels.every(t=>t.length<=30));
    if(!candidate){await wait(60);continue;}
    const el=candidate.el;probed.add(el);
@@ -222,15 +223,90 @@ const IperPaperHighlight=(()=>{
   }
   return null;
  }
- function install(doc,enabled){
-  const win=doc.defaultView;let pending=0,snapshot=null;
-  function cancel(){pending++;snapshot=null;}
+ // A learned icon stores only static SVG geometry, not selected paper text.
+ function fingerprint(svg){
+  if(!svg||svg.localName!=="svg")return null;
+  const shapes=[...svg.querySelectorAll("path,rect,line,polyline,polygon,circle,ellipse,use")];
+  if(!shapes.length||shapes.length>40)return null;
+  const attrs=["d","x","y","x1","y1","x2","y2","cx","cy","r","rx","ry","width","height","points","transform","href","xlink:href"];
+  const geometry=shapes.map(shape=>[shape.localName,...attrs.map(a=>(shape.getAttribute(a)||"").replace(/\s+/g," ").trim())]);
+  const signature=JSON.stringify([svg.getAttribute("viewBox")||"",geometry]);
+  return signature.length<=12000?signature:null;
+ }
+ function iconAt(el){
+  if(!el)return null;
+  const direct=el.closest("svg");
+  if(direct)return direct;
+  let p=el;
+  for(let i=0;p&&i<3;i++,p=p.parentElement){
+   const icons=p.querySelectorAll("svg");
+   if(icons.length===1)return icons[0];
+   if(icons.length>1)break;
+  }
+  return null;
+ }
+ function iconControl(svg){
+  const semantic=svg.closest("button,[role=button],[role=menuitem],[role=menuitemradio],[tabindex='0']");
+  if(semantic&&semantic.querySelectorAll("svg").length===1)return semantic;
+  // Custom React div controls can be clicked via the icon's bubbling event.
+  return svg;
+ }
+ function nearSelection(doc,el,range){
+  if(!visible(doc,el)||el.closest(".textLayer,#iperpaper-browser-preview"))return false;
+  const r=el.getBoundingClientRect();
+  if(r.width>240||r.height>100)return false;
+  const parts=[...range.getClientRects()],bounds=range.getBoundingClientRect();
+  return [...parts,bounds].some(a=>r.right>=a.left-160&&r.left<=a.right+160&&r.bottom>=a.top-160&&r.top<=a.bottom+160);
+ }
+ function learnedAction(doc,range,signature,previous=new Set()){
+  if(!signature)return null;
+  const matches=new Set();
+  for(const svg of doc.querySelectorAll("svg")){
+   if(previous.has(svg)||!nearSelection(doc,svg,range)||fingerprint(svg)!==signature)continue;
+   const control=iconControl(svg);
+   if(actionName(control).some(negativeLabel))continue;
+   matches.add(control);
+  }
+  return matches.size===1?[...matches][0]:null;
+ }
+ function activateNative(el,sameSelection){
+  if(!el?.isConnected||!sameSelection())return false;
+  const win=el.ownerDocument.defaultView,r=el.getBoundingClientRect();
+  const options={bubbles:true,cancelable:true,composed:true,button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2,pointerType:"mouse",pointerId:1,isPrimary:true};
+  // Respect native handlers that implement the action on pointerdown/mousedown.
+  // Stop immediately if any handler consumes the selection or removes the control.
+  for(const type of ["pointerdown","mousedown","pointerup","mouseup","click"]){
+   if(!el.isConnected||!sameSelection())return true;
+   const Ctor=type.startsWith("pointer")?win.PointerEvent:win.MouseEvent;
+   if(Ctor)el.dispatchEvent(new Ctor(type,{...options,buttons:type.endsWith("down")?1:0,detail:1}));
+  }
+  return true;
+ }
+ function install(doc,enabled,settings={}){
+  const win=doc.defaultView;let pending=0,snapshot=null,learning=null,learnPressed=null;
+  function cancel(){pending++;snapshot=null;learning=null;learnPressed=null;}
   win.addEventListener("pointerdown",e=>{
+   if(!e.isTrusted)return;
+   if(e.button===0&&learning&&settings.isLearning?.()&&win.location.href===learning.route&&win.performance.now()-learning.time<30000){
+    const svg=iconAt(e.target),control=svg&&iconControl(svg);
+    const signature=svg&&fingerprint(svg);
+    if(signature&&nearSelection(doc,svg,learning.range)&&!learning.previousIcons.has(svg)&&!actionName(control).some(negativeLabel)){
+     learnPressed={svg,control,signature};return;
+    }
+   }
    cancel();
    if(e.button!==2||e.shiftKey||!enabled())return;
    const layer=layerAt(doc,e.clientX,e.clientY);
    if(layer)snapshot={layer,range:selectedAt(doc,layer,e.clientX,e.clientY),x:e.clientX,y:e.clientY};
   },{capture:true,passive:true});
+  win.addEventListener("click",e=>{
+   if(!e.isTrusted||e.button!==0||!learnPressed||!learning||!settings.isLearning?.())return;
+   const learned=learnPressed;
+   if(e.composedPath().includes(learned.svg)||e.composedPath().includes(learned.control)){
+    settings.learn?.(learned.signature);cancel();
+    // Allow this real click to reach alphaXiv and create its native annotation.
+   }
+  },{capture:true});
   win.addEventListener("keydown",cancel,{capture:true});
   win.addEventListener("contextmenu",e=>{
    if(e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||!enabled()||e.button!==2)return;
@@ -246,8 +322,11 @@ const IperPaperHighlight=(()=>{
    const selection=doc.getSelection();if(!selection)return;
    e.preventDefault();e.stopImmediatePropagation();
    const previous=new Set(nearControls(doc,range).map(x=>x.el));
+   const previousIcons=new Set([...doc.querySelectorAll('svg')].filter(el=>visible(doc,el)));
+   const learningMode=!!settings.isLearning?.();
    selection.removeAllRanges();selection.addRange(range);
    const token=++pending,route=win.location.href;
+   if(learningMode)learning={route,range:range.cloneRange(),previousIcons,time:win.performance.now()};
    const sameSelection=()=>token===pending&&enabled()&&win.location.href===route&&layer.isConnected&&selection.rangeCount===1&&!selection.isCollapsed&&
     selection.getRangeAt(0).startContainer===range.startContainer&&selection.getRangeAt(0).startOffset===range.startOffset&&
     selection.getRangeAt(0).endContainer===range.endContainer&&selection.getRangeAt(0).endOffset===range.endOffset;
@@ -258,15 +337,17 @@ const IperPaperHighlight=(()=>{
     const target=range.endContainer.parentElement||layer;
     const box=range.getBoundingClientRect();
     target.dispatchEvent(new win.MouseEvent("mouseup",{bubbles:true,cancelable:true,button:0,buttons:0,clientX:Math.round(box.right),clientY:Math.round(box.bottom)}));
-    waitForAction(doc,range,sameSelection,previous).then(action=>{
+    if(learningMode)return;
+    const signature=settings.signature?.()||null;
+    waitForAction(doc,range,sameSelection,previous,signature,previousIcons).then(action=>{
      if(!sameSelection())return;
-     if(action){pending++;action.click();return;}
+     if(action){activateNative(action,sameSelection);pending++;return;}
      console.debug("IperPaperBrowser: native Highlight control not identified; use the selection toolbar.");
     }).catch(()=>{});
 
    },0);
   },{capture:true});
  }
- return {sentence,rangeAt,selectedAt,isHighlightName,negativeLabel,iconIsHighlighter,nativeAction,install};
+ return {sentence,rangeAt,selectedAt,isHighlightName,negativeLabel,iconIsHighlighter,nativeAction,fingerprint,learnedAction,activateNative,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;

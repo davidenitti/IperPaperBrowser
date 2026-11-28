@@ -32,3 +32,22 @@ test("recognizes unlabelled Lucide highlighter geometry",()=>{
  const icon={getAttribute:()=>"",querySelectorAll:s=>s==="path[d]"?paths.map(d=>({getAttribute:()=>d})):[]};
  assert.equal(H.iconIsHighlighter({querySelectorAll:()=>[icon]}),true);
 });
+
+test("icon fingerprint ignores styling and changes with geometry",()=>{
+ const make=(path,color)=>({localName:"svg",getAttribute:n=>n==="viewBox"?"0 0 24 24":color,querySelectorAll:()=>[{localName:"path",getAttribute:n=>n==="d"?path:n==="fill"?color:null}]});
+ assert.equal(H.fingerprint(make("M1 2 L3 4","red")),H.fingerprint(make("M1 2 L3 4","blue")));
+ assert.notEqual(H.fingerprint(make("M1 2 L3 4","red")),H.fingerprint(make("M2 3 L4 5","red")));
+});
+test("native action stops after consuming selection",()=>{
+ let selected=true;const seen=[];
+ class Event{constructor(type,opts){this.type=type;this.options=opts;}}
+ const el={isConnected:true,ownerDocument:{defaultView:{PointerEvent:Event,MouseEvent:Event}},getBoundingClientRect:()=>({left:0,top:0,width:20,height:20}),dispatchEvent:e=>{seen.push(e.type);if(e.type==="mousedown")selected=false;}};
+ assert.equal(H.activateNative(el,()=>selected),true);
+ assert.deepEqual(seen,["pointerdown","mousedown"]);
+});
+test("native action sends full sequence once if selection persists",()=>{
+ const seen=[];class Event{constructor(type){this.type=type;}}
+ const el={isConnected:true,ownerDocument:{defaultView:{PointerEvent:Event,MouseEvent:Event}},getBoundingClientRect:()=>({left:0,top:0,width:20,height:20}),dispatchEvent:e=>seen.push(e.type)};
+ assert.equal(H.activateNative(el,()=>true),true);
+ assert.deepEqual(seen,["pointerdown","mousedown","pointerup","mouseup","click"]);
+});

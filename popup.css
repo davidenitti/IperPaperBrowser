@@ -1,1 +1,3 @@
 body{font:14px/1.5 system-ui,sans-serif;width:270px;padding:12px;color-scheme:light dark}h1{font-size:16px;margin:0 0 12px}p{font-size:12px;opacity:.8}label{display:flex;align-items:center;gap:8px}
+
+.learn{margin-top:10px}.learn button{font:12px system-ui,sans-serif;padding:4px 7px}.learn p{margin:4px 0 8px}
