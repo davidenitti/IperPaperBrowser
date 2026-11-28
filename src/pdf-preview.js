@@ -86,9 +86,9 @@ const IperPaperPDF=(()=>{
  function statementRegions(key,pages){
   if(!/^(theorem|lemma|proposition|corollary|definition):[a-z]?\d+(?:\.\d+)*[a-z]?$/i.test(key))return null;
   const [kind,num]=key.split(":"),escaped=num.replace(/\./g,"\\.");
-  const heading=new RegExp("^"+kind+"\\s+"+escaped+"(?=$|\\s|[(:.]\\s*[^\\d])","i");
+  const heading=new RegExp("^"+kind+"\\s+"+escaped+"(?=$|\\s|[(:]|\\.(?!\\d))","i");
   const proof=new RegExp("^(?:the\\s+)?proof\\s+of\\s+(?:the\\s+)?"+kind+"\\s+"+escaped+"(?=$|\\s|[.:,])","i");
-  const standalone=/^(?:Proof[.:]|[A-Z]?\d+(?:\.\d+)*\s+[A-Z][A-Za-z].{2,80}$)/;
+  const standalone=/^Proof\s*[.:]/i;
   const pagesSorted=[...pages].sort((a,b)=>a.number-b.number);
   const hits=[];
   for(const p of pagesSorted)for(let i=0;i<p.rows.length;i++){

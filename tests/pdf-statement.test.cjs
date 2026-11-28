@@ -21,3 +21,9 @@ test("no guess for ambiguous headings, missing boundaries or two-column-only tex
  assert.equal(P.statementRegions("theorem:4.2",[{number:1,rows:[row("Theorem 4.2.",.15),row("A claim.",.2)]}]),null);
  assert.equal(P.statementRegions("theorem:4.2",[{number:1,rows:[row("Theorem 4.2.",.15,.1,.45),row("A claim.",.2,.1,.45),row("Proof.",.4,.1,.45)]}]),null);
 });
+
+test("plain numbered heading and numbered list items are preserved",()=>{
+ const pages=[{number:7,rows:[row("Theorem 4.2.",.15),row("1 First claim.",.2),row("2 Second claim.",.3),row("Proof.",.4)]}];
+ const r=P.statementRegions("theorem:4.2",pages);
+ assert.equal(r.length,1);assert.ok(r[0].bottom>.3&&r[0].bottom<.4);
+});
