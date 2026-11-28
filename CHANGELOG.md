@@ -8,3 +8,4 @@
 - Simplified native note creation; removed unsafe automatic deletion and obsolete icon calibration.
 - All Node unit tests in the Firefox build workflow.
 - Updated README and privacy policy.
+- Added browser toolbar and store icons.

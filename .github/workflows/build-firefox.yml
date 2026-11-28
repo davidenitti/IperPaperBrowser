@@ -33,7 +33,7 @@ jobs:
       - name: Prepare Firefox package
         run: |
           mkdir -p "$RUNNER_TEMP/firefox-extension"
-          cp -R manifest.json popup.html popup.css popup.js src vendor LICENSE "$RUNNER_TEMP/firefox-extension/"
+          cp -R manifest.json popup.html popup.css popup.js src vendor icons LICENSE PRIVACY.md "$RUNNER_TEMP/firefox-extension/"
           node -e 'const fs=require("node:fs");const p=process.argv[1];const m=JSON.parse(fs.readFileSync(p));delete m.background.service_worker;delete m.minimum_chrome_version;fs.writeFileSync(p,JSON.stringify(m,null,2)+"\n")' "$RUNNER_TEMP/firefox-extension/manifest.json"
 
       - name: Validate extension
