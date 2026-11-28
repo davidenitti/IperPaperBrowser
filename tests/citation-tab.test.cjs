@@ -41,3 +41,10 @@ test("network requests are rejected when previews are disabled",()=>{
   assert.match(reply.error,/disabled/);
  }
 });
+
+test("native Scholar URL is opened in a new tab without changing its query",()=>{
+ const {handler,tabs}=setup();let reply;
+ const url=core.scholarSearch("[Coo88] Stephen A Cook. Short propositional formulas represent nondeterministic computations. Information Processing Letters , 26(5):269–270, 1988. 1");
+ handler({type:"iperpaper:open-citation",id:"2611.11832",destination:url},{url:"https://www.alphaxiv.org/pdf/2611.11832",tab:{id:5}},r=>reply=r);
+ assert.equal(tabs.length,1);assert.equal(tabs[0].url,url);assert.equal(tabs[0].openerTabId,5);assert.equal(reply.ok,true);
+});

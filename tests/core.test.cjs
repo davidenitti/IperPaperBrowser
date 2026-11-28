@@ -289,3 +289,16 @@ test("lemma/fact fallback requires a unique numbered statement and confirmed HTM
  assert.equal(C.statementAlias("theorem:1.1",[fact],[fact]),null);
  assert.equal(C.statementAlias("lemma:1",["fact:1"],["fact:1"]),null);
 });
+
+test("compact citation labels and exact Scholar query reconstruction",()=>{
+ const ref="[Coo88] Stephen A Cook. Short propositional formulas represent nondeterministic computations. Information Processing Letters , 26(5):269–270, 1988. 1";
+ assert.deepEqual(C.citationKeys("Coo88","#page=13","formula over O(t log t) variables and clauses [Coo88]."),["label:coo88"]);
+ assert.deepEqual(C.citationKeys("[Coo88]","#page=13",""),["label:coo88"]);
+ assert.deepEqual(C.citationKeys("Coo88","","unrelated text"),[]);
+ assert.equal(C.referenceEntry(ref,["label:coo88"]),ref);
+ assert.equal(C.referenceEntry("Reference "+ref+" Jump to page 13",["label:coo88"]),ref);
+ assert.equal(C.referenceEntry(ref,["label:ip01"]),null);
+ assert.equal(C.scholarSearch(ref),"https://scholar.google.com/scholar?q="+encodeURIComponent(ref));
+ assert.equal(C.scholarSearch(null),null);
+ assert.equal(C.scholarSearch("Coo88"),null);
+});

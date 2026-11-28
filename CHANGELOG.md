@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6 beta
+
+- Prioritize identifiable native citation-card destinations, including Google Scholar. Support compact author/year labels such as Coo88; for a verified native search button without an href, reconstruct the search query from its matched bibliography text. Preserve the current reading tab.
+- Document user-initiated Scholar navigation in the privacy policy.
+
 ## 0.2.5 beta
 
 - Recognize facts and remarks, including their numbered HTML statements. Recover the PDF Lemma 1.1 / HTML Fact 1.1 label mismatch in arXiv:2611.11832 when the number uniquely identifies an explicitly linked Fact. Display the actual statement label; refuse ambiguous matches.

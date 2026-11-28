@@ -320,9 +320,48 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   const candidates=[...roots].filter(el=>![...roots].some(other=>other!==el&&el.contains(other)));
   return candidates.length===1?candidates[0]:null;
  }
- function cardDetails(root){
+ function cardDetails(root,keys=[]){
   if(!root)return {destination:null,title:null,action:null};
+  // Match a generic reference card to its own citation marker. Use the
+  // reference block rather than the card's heading, jump link or button text.
+  const entries=new Set();
+  for(const el of root.querySelectorAll("p,div,span")){
+   if(el.querySelector("button,a,svg,img")||el.childElementCount>12)continue;
+   const entry=C.referenceEntry(el.innerText||el.textContent,keys);
+   if(entry)entries.add(entry);
+  }
+  const texts=[...entries].filter(t=>![...entries].some(other=>other!==t&&other.startsWith(t+" ")));
+  const reference=texts.length===1?texts[0]:texts.length===0?C.referenceEntry(root.innerText||root.textContent,keys):null;
+  // A native Scholar hyperlink is the authoritative destination, including
+  // its original query encoding. Do not substitute an arXiv title search.
+  const nativeSearch=new Set();
+  for(const a of root.querySelectorAll("a[href]")){
+   try{
+    const u=new URL(a.getAttribute("href"),location.href);
+    if(u.origin==="https://scholar.google.com"&&u.pathname==="/scholar"&&C.referenceEntry(u.searchParams.get("q"),keys))nativeSearch.add(u.href);
+   }catch{}
+  }
+  if(nativeSearch.size===1)return {destination:[...nativeSearch][0],title:null,action:null,native:true};
+  if(nativeSearch.size>1)return {destination:null,title:null,action:null,ambiguous:true};
   const destinations=new Set();
+  // Prefer an actual native outbound action over a printed URL.
+  const nativeLinks=new Set();
+  for(const a of root.querySelectorAll("a[href]")){
+   const label=C.norm([a.getAttribute("aria-label"),a.getAttribute("title"),a.textContent].filter(Boolean).join(" "));
+   if(/bookmark|jump to page|share/i.test(label))continue;
+   const raw=a.getAttribute("href"),dest=C.citationDestination(raw,location.href);
+   if(dest&&(C.paperId(dest)||/^(?:open|read|view|go to|visit)(?: the)? (?:paper|pdf|article|link|website|reference)\b/i.test(label)||a.querySelector("svg.lucide-external-link,svg.lucide-arrow-right,svg[data-lucide='external-link']")))nativeLinks.add(dest);
+  }
+  if(nativeLinks.size===1)return {destination:[...nativeLinks][0],title:null,action:null,native:true};
+  if(nativeLinks.size>1)return {destination:null,title:null,action:null,ambiguous:true};
+  // Some native search actions are buttons, without an href. Reconstruct
+  // the Scholar query only from a matching reference and a unique search
+  // control, never from an arbitrary nearby citation or paper title.
+  const searchActions=[...root.querySelectorAll("button,[role=button],a")].filter(el=>{
+   const label=C.norm([el.getAttribute("aria-label"),el.getAttribute("title"),el.textContent].filter(Boolean).join(" "));
+   return /(?:google scholar|search(?: for)?(?: this)?(?: reference| paper| citation)?$)/i.test(label)||!!el.querySelector('svg.lucide-search,svg[data-lucide="search"],svg[data-icon="search"]');
+  });
+  if(reference&&searchActions.length===1)return {destination:C.scholarSearch(reference),title:null,action:null,native:true};
   // Prefer a URL explicitly printed in a reference card (e.g. a blog citation).
   // Author links or internal jump controls elsewhere in a card are not its destination.
   const printed=new Set(C.citationUrls(root.textContent).map(raw=>C.citationDestination(raw,location.href)).filter(Boolean));
@@ -363,12 +402,14 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   if(href!==null&&C.resolveLink(text,href,context,labels,true))return null;
   const number=IperPaperExternalCitation.number(text,labels,keys);
   const external=IperPaperExternalCitation.find(document,link,number,location.href);
-  if(external)return {link,id:versionedId(),keys,destination:external,title:null,action:null,external:true,route:location.href,x:e.clientX,y:e.clientY,time:performance.now()};
-  if(href===null)return null;
   const card=nativeCitationCard(link);
+  if(href===null&&!external&&!card)return null;
   // A rich citation card disambiguates a clipped number / year label.
   if(!keys.length&&!card)return null;
-  const id=versionedId(),index=id&&resolved.get(id),details=cardDetails(card);
+  const id=versionedId(),index=id&&resolved.get(id),details=cardDetails(card,keys);
+  if(details.ambiguous)return null;
+  if(details.native&&details.destination)return {link,id,keys,destination:details.destination,title:null,action:null,external:true,route:location.href,x:e.clientX,y:e.clientY,time:performance.now()};
+  if(external)return {link,id,keys,destination:external,title:null,action:null,external:true,route:location.href,x:e.clientX,y:e.clientY,time:performance.now()};
   const fromIndex=C.citationDestination(index?.citation(keys),location.href);
   if(fromIndex&&details.destination){
    const a=C.paperId(fromIndex),b=C.paperId(details.destination);

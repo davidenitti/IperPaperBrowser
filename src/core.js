@@ -140,6 +140,25 @@ const IperPaperCore=(function createCore(){
   }catch{return null;}
  }
  function citationLabel(raw){return norm(raw).toLowerCase().replace(/[()[\],.]/g,"").replace(/\s+/g," ").trim();}
+ // A compact citation label such as Coo88 is not a paper title.
+ function compactCitation(raw){
+  const m=norm(raw).match(/^\[?([A-Za-z][A-Za-z0-9]{0,15}\d{2}[a-z]?)\]?$/);
+  return m?m[1].toLowerCase():null;
+ }
+ function referenceEntry(raw,keys){
+  const t=norm(raw).replace(/^Reference\s*/i,"");
+  const m=t.match(/^\[([^\[\]]{1,40})\]\s*(.+)$/);
+  if(!m)return null;
+  const marker=m[1],compact=compactCitation(marker);
+  const candidates=[/^\d+$/.test(marker)?"num:"+marker:null,compact?"label:"+compact:null,"id:"+marker.toLowerCase()].filter(Boolean);
+  if(!candidates.some(k=>keys.includes(k)))return null;
+  const body=m[2].replace(/\s*Jump to page\s+\d+(?:\s+.*)?$/i,"").trim();
+  return body.length>=15&&body.length<=1100?"["+marker+"] "+body:null;
+ }
+ function scholarSearch(reference){
+  const q=norm(reference);
+  return q.length>=18&&q.length<=1200&&/[A-Za-z]{3}/.test(q)?"https://scholar.google.com/scholar?q="+encodeURIComponent(q):null;
+ }
  function citationKeys(text,href="",context="",labels=[]){
   let dest=String(href);try{dest=decodeURIComponent(dest);}catch{}
   const fragment=dest.replace(/^.*#/,""),keys=[];
@@ -153,6 +172,8 @@ const IperPaperCore=(function createCore(){
     const bracketContext=new RegExp("\\[[^\\]]*\\b"+raw+"\\b[^\\]]*\\]").test(norm(context));
     if((named||bracketContext)&&!ref(raw,href,context))keys.push("num:"+raw);
    }
+   const compact=compactCitation(raw);
+   if(compact&&(named||/^\[.+\]$/.test(raw)||new RegExp("\\[[^\\]]*\\b"+compact+"\\b[^\\]]*\\]","i").test(norm(context))))keys.push("label:"+compact);
    if(/^[A-Za-z].*\b(?:19|20)\d{2}[a-z]?\)?$/i.test(raw)&&!/^(?:figure|fig|table|tab|equation|eq|theorem|thm|lemma|lem|proposition|prop|corollary|cor|definition|def|fact|remark|rem|section|sec|appendix)\b/i.test(raw))keys.push("label:"+citationLabel(raw));
   }
   return [...new Set(keys)];
@@ -218,6 +239,6 @@ const IperPaperCore=(function createCore(){
    return value.replace(/[\]}]+$/,"");
   }))];
  }
- return {norm,id,base,versioned,key,typed,label,ref,resolveLink,statementAlias,paperId,assetVersion,htmlAssetBase,safeAsset,citationKeys,citationLabel,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
+ return {norm,id,base,versioned,key,typed,label,ref,resolveLink,statementAlias,paperId,assetVersion,htmlAssetBase,safeAsset,citationKeys,citationLabel,compactCitation,referenceEntry,scholarSearch,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperCore;

@@ -2,7 +2,7 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.5 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
+**Version 0.2.6 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
 
@@ -32,7 +32,7 @@ Hover linked theorems, lemmas, propositions, corollaries, definitions, facts and
 
 ### Citation navigation
 
-Click a resolvable citation to open the cited paper or external reference in a new tab. Native alphaXiv citation hover cards remain unchanged.
+Click a citation to open the native tooltip's destination in a new tab when identifiable. Generic reference cards with a matched Google Scholar search action open that search. Direct paper and bibliography links remain supported; native alphaXiv citation hover cards remain unchanged.
 
 ### Native highlighting
 
