@@ -333,3 +333,24 @@ test("exclusive reader identity is valid without becoming an arXiv ID",()=>{
  assert.equal(C.citationDestination("https://www.alphaxiv.org/pdf/"+slug,reader),null);
  assert.equal(C.nativeCitationDestination("https://doi.org/10.1145/800157.805047",reader),"https://doi.org/10.1145/800157.805047");
 });
+
+test("unnumbered author-year native reference card matches split author links",()=>{
+ const ref="Rasmussen, C. and Ghahramani, Z. Occam’s razor. Ad- vances in neural information processing systems , 13, 2000.";
+ const keys=C.citationKeys("Rasmussen & Ghahramani","#page=17","tion is less known. Rasmussen & Ghahramani (2000) show");
+ assert.deepEqual(keys,["ay:rasmussen&ghahramani:2000"]);
+ assert.equal(C.referenceEntry(ref,keys),ref);
+ assert.equal(C.referenceEntry("Reference "+ref+" Jump to page 17",keys),ref);
+ assert.equal(C.scholarSearch(C.referenceEntry(ref,keys)),"https://scholar.google.com/scholar?q="+encodeURIComponent(ref));
+ assert.equal(C.referenceEntry(ref,["ay:rasmussen&ghahramani:2001"]),null);
+ assert.equal(C.referenceEntry(ref,["ay:rasmussen&bishop:2000"]),null);
+ assert.equal(C.referenceEntry("Bishop, C. Rasmussen and Ghahramani. A title, 2000.",keys),null);
+ assert.equal(C.referenceEntry(ref,[]),null);
+});
+test("author-year matching handles single author and et al. without confusing adjacent citations",()=>{
+ assert.equal(C.authorYearKey("Bishop (2006)"),"ay:bishop:2006");
+ assert.equal(C.adjacentAuthorYear("Zhang et al.","(Zhang et al., 2021; Nakkiran et al., 2020)"),"ay:zhang&*:2021");
+ assert.equal(C.referenceEntry("Bishop, C. M. Pattern recognition and machine learning. Springer, 2006.",["ay:bishop:2006"]),"Bishop, C. M. Pattern recognition and machine learning. Springer, 2006.");
+ assert.equal(C.referenceEntry("Zhang, C., Bengio, S., and Hardt, M. A study. 2021.",["ay:zhang&*:2021"]),"Zhang, C., Bengio, S., and Hardt, M. A study. 2021.");
+ assert.equal(C.adjacentAuthorYear("Bishop","Bishop (2006) and Bishop (2007)"),null);
+ assert.equal(C.adjacentAuthorYear("Bishop","Bishop discusses a result in 2006"),null);
+});

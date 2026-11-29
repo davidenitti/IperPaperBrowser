@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.14 beta
+
+- Resolve unnumbered author–year native citation cards, including links that cover the author names while the year is in adjacent PDF text. Verify the bibliography author prefix and publication year before using the native Scholar URL or reconstructing its query. Keep ambiguous references unresolved.
+
 ## 0.2.13 beta
 
 - Generalize highlight normalization to supported solid RGB colors. Compute an opaque pastel against white using 80% of the original effective alpha (25% becomes 20%), and apply layer-level multiply blending. Preserve native color and annotation data; different colors follow native drawing order. Unsupported layers are left unchanged.

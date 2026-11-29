@@ -337,9 +337,10 @@ const IP_STYLE=":host{all:initial;position:fixed;z-index:2147483647;display:none
   // A native Scholar hyperlink is the authoritative destination, including
   // its original query encoding. Do not substitute an arXiv title search.
   const nativeSearch=new Set();
-  for(const a of root.querySelectorAll("a[href]")){
+  for(const a of root.querySelectorAll("a[href],button[data-href],button[data-url],[role=button][data-href],[role=button][data-url]")){
    try{
-    const u=new URL(a.getAttribute("href"),location.href);
+    const raw=a.getAttribute("href")||a.getAttribute("data-href")||a.getAttribute("data-url");
+    const u=new URL(raw,location.href);
     if(u.origin==="https://scholar.google.com"&&u.pathname==="/scholar"&&C.referenceEntry(u.searchParams.get("q"),keys))nativeSearch.add(u.href);
    }catch{}
   }

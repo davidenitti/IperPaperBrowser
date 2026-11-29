@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IperPaperBrowser",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "description": "Preview linked figures, equations, tables and theorems; open citations and highlight text in alphaXiv.",
   "permissions": [
     "storage"

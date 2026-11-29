@@ -145,10 +145,48 @@ const IperPaperCore=(function createCore(){
   const m=norm(raw).match(/^\[?([A-Za-z][A-Za-z0-9]{0,15}\d{2}[a-z]?)\]?$/);
   return m?m[1].toLowerCase():null;
  }
+ // A PDF author-year citation may link names separately from its year.
+ const surnamePattern="[\\p{L}][\\p{L}\\p{M}’'-]{0,60}";
+ const authorNamesPattern="("+surnamePattern+")(?:\\s*(?:&|and)\\s*("+surnamePattern+")|\\s+(et\\s+al\\.?))?";
+ function authorYearKey(raw){
+  const m=norm(raw).match(new RegExp("^\\(?"+authorNamesPattern+"\\s*,?\\s*\\(?(\\d{4}[a-z]?)\\)?\\)?$","iu"));
+  if(!m||!/^(?:18|19|20)\d{2}[a-z]?$/i.test(m[4]))return null;
+  return "ay:"+m[1].toLowerCase()+(m[2]?"&"+m[2].toLowerCase():m[3]?"&*":"")+":"+m[4].toLowerCase();
+ }
+ function adjacentAuthorYear(raw,context){
+  const t=norm(raw),c=norm(context);
+  const direct=authorYearKey(t);if(direct)return direct;
+  if(!new RegExp("^"+authorNamesPattern+"$","iu").test(t))return null;
+  const escaped=t.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g,ch=>"\\"+ch).replace(/\s+/g,"\\s*");
+  const matches=new Set([...c.matchAll(new RegExp("(?<![\\p{L}\\p{M}])"+escaped+"\\s*,?\\s*\\(?(?:18|19|20)\\d{2}[a-z]?\\)?(?![\\p{L}\\d])","giu"))].map(m=>authorYearKey(m[0])).filter(Boolean));
+  return matches.size===1?[...matches][0]:null;
+ }
+ function matchesAuthorYear(body,keys){
+  const authors=[];let rest=body;
+  const author=new RegExp("^("+surnamePattern+"),\\s*(?:\\p{Lu}\\.\\s*)+","u");
+  for(let i=0;i<30;i++){
+   const m=rest.match(author);if(!m)break;
+   authors.push(m[1].toLowerCase());rest=rest.slice(m[0].length);
+   const sep=rest.match(/^(?:,\s*(?:(?:and|&)\s+)?|(?:and|&)\s+)/i);
+   if(!sep)break;
+   rest=rest.slice(sep[0].length);
+  }
+  if(!authors.length||rest.length<8)return false;
+  const year=body.match(/\b((?:18|19|20)\d{2}[a-z]?)[.)]?\s*(?:\d+(?:\s*[,–-]\s*\d+)*\.?\s*)?$/i)?.[1]?.toLowerCase();
+  if(!year)return false;
+  return keys.some(k=>{
+   const m=k.match(/^ay:([^:&]+)(?:&([^:]+))?:(\d{4}[a-z]?)$/);
+   if(!m||m[3]!==year||m[1]!==authors[0])return false;
+   return m[2]==="*"?authors.length>=2:m[2]?authors.length===2&&authors[1]===m[2]:authors.length===1;
+  });
+ }
  function referenceEntry(raw,keys){
   const t=norm(raw).replace(/^Reference\s*/i,"");
   const m=t.match(/^\[([^\[\]]{1,40})\]\s*(.+)$/);
-  if(!m)return null;
+  if(!m){
+   const body=t.replace(/\s*Jump to page\s+\d+(?:\s+.*)?$/i,"").trim();
+   return body.length>=18&&body.length<=1100&&matchesAuthorYear(body,keys)?body:null;
+  }
   const marker=m[1],compact=compactCitation(marker);
   const candidates=[/^\d+$/.test(marker)?"num:"+marker:null,compact?"label:"+compact:null,"id:"+marker.toLowerCase()].filter(Boolean);
   if(!candidates.some(k=>keys.includes(k)))return null;
@@ -172,6 +210,7 @@ const IperPaperCore=(function createCore(){
     const bracketContext=new RegExp("\\[[^\\]]*\\b"+raw+"\\b[^\\]]*\\]").test(norm(context));
     if((named||bracketContext)&&!ref(raw,href,context))keys.push("num:"+raw);
    }
+   const ay=adjacentAuthorYear(raw,context);if(ay)keys.push(ay);
    const compact=compactCitation(raw);
    if(compact&&(named||/^\[.+\]$/.test(raw)||new RegExp("\\[[^\\]]*\\b"+compact+"\\b[^\\]]*\\]","i").test(norm(context))))keys.push("label:"+compact);
    if(/^[A-Za-z].*\b(?:19|20)\d{2}[a-z]?\)?$/i.test(raw)&&!/^(?:figure|fig|table|tab|equation|eq|theorem|thm|lemma|lem|proposition|prop|corollary|cor|definition|def|fact|remark|rem|section|sec|appendix)\b/i.test(raw))keys.push("label:"+citationLabel(raw));
@@ -275,6 +314,6 @@ const IperPaperCore=(function createCore(){
    return value.replace(/[\]}]+$/,"");
   }))];
  }
- return {norm,id,base,versioned,key,typed,label,ref,resolveLink,statementAlias,paperId,assetVersion,htmlAssetBase,safeAsset,citationKeys,citationLabel,compactCitation,referenceEntry,scholarSearch,alphaPaperTarget,readerId,nativeCitationDestination,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
+ return {norm,id,base,versioned,key,typed,label,ref,resolveLink,statementAlias,paperId,assetVersion,htmlAssetBase,safeAsset,citationKeys,citationLabel,compactCitation,authorYearKey,adjacentAuthorYear,referenceEntry,scholarSearch,alphaPaperTarget,readerId,nativeCitationDestination,paperLink,titleKey,chooseTitleMatch,citationDestination,citationUrls};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperCore;
