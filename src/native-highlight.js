@@ -422,55 +422,56 @@ const IperPaperHighlight=(()=>{
   const lines=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
   return lines.length>0&&markRects(doc,layer,lines).length>0;
  }
- // Only normalize the precisely identified native SVG layer. Group opacity
- // composites the union of same-colored paths once, preserving their shape,
- // identities, native handlers and stored annotations.
+ // The live Firefox test confirmed that this SVG is above the PDF text:
+ // opaque pastel yellow is safe only with multiply on the WHOLE layer.
+ // Keep other colors/paint configurations native, rather than altering them.
+ const PAINT_LAYER=".axHighlightLayer.axPageHighlights";
+ const PAINT_MARKER="data-iperpaper-uniform-paint";
  function uniformPaint(styles,layerStyle){
-  if(!styles.length||Number(layerStyle.opacity)!==1||layerStyle.mixBlendMode!=="normal"||layerStyle.filter!=="none")return null;
+  if(!styles.length||Number(layerStyle.opacity)!==1||!["normal","multiply"].includes(layerStyle.mixBlendMode))return null;
   let paint=null;
   for(const style of styles){
-   if(style.display==="none"||style.visibility!=="visible"||Number(style.opacity)!==1||Number(style.fillOpacity)!==1||style.mixBlendMode!=="normal"||style.stroke!=="none"||style.filter!=="none"||style.mask!=="none"&&style.maskImage!=="none")return null;
+   if(style.display==="none"||style.visibility==="hidden"||Number(style.opacity)!==1||Number(style.fillOpacity)!==1||style.mixBlendMode!=="normal")return null;
+   // Firefox and Chromium serialize the observed native fill as rgba().
    const m=String(style.fill).match(/^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*(0?\.\d+)\s*\)$/);
    if(!m)return null;
    const rgb=m.slice(1,4).map(Number),alpha=Number(m[4]);
    if(rgb.some(x=>x<0||x>255)||alpha<=0||alpha>=1||!coloredValue(style.fill))return null;
+   if(style.stroke&&style.stroke!=="none"&&Number(style.strokeOpacity)!==0)return null;
    const key=rgb.join("-")+"-"+alpha;
    if(paint&&paint.key!==key)return null;
    paint={key,rgb,alpha};
   }
   return paint;
  }
+ function useGoldPaint(styles,layerStyle){
+  return uniformPaint(styles,layerStyle)?.key==="255-215-0-0.25";
+ }
  function installUniformHighlights(doc,enabled){
-  const win=doc.defaultView,marker="data-iperpaper-uniform-paint";
-  const sheet=doc.createElement("style");sheet.id="iperpaper-native-highlight-paint";
-  doc.documentElement.append(sheet);
+  const win=doc.defaultView;
   let frame=0;
   function refresh(){
-   frame=0;const rules=new Map();
-   for(const root of doc.querySelectorAll(NATIVE_LAYER)){
-    // Read the original computed paint, not our own override.
-    root.removeAttribute(marker);
-    if(!enabled())continue;
-    const children=[...root.children];
+   frame=0;
+   // The packaged content stylesheet only matches marked layers. Remove
+   // our marker before reading native computed values on every refresh.
+   for(const root of doc.querySelectorAll(PAINT_LAYER+",["+PAINT_MARKER+"]")){
+    root.removeAttribute(PAINT_MARKER);
+    if(!enabled()||!root.matches(PAINT_LAYER)||root.namespaceURI!=="http://www.w3.org/2000/svg"||!["svg","g"].includes(root.localName))continue;
+    const children=[...root.children].filter(el=>!["title","desc","defs"].includes(el.localName));
     if(!children.length||children.some(el=>el.localName!=="path"))continue;
-    const paint=uniformPaint(children.map(el=>win.getComputedStyle(el)),win.getComputedStyle(root));
-    if(!paint)continue;
-    const sel=NATIVE_LAYER+"["+marker+'="'+paint.key+'"]';
-    rules.set(paint.key,sel+"{opacity:"+paint.alpha+" !important}"+sel+">path{fill:rgb("+paint.rgb.join(",")+") !important;fill-opacity:1 !important}");
-    root.setAttribute(marker,paint.key);
+    if(useGoldPaint(children.map(el=>win.getComputedStyle(el)),win.getComputedStyle(root)))root.setAttribute(PAINT_MARKER,"gold");
    }
-   const css=[...rules.values()].join("\n");
-   if(sheet.textContent!==css)sheet.textContent=css;
   }
   function schedule(){if(!frame)frame=win.requestAnimationFrame(refresh);}
   function relevant(node){
-   return node?.nodeType===1&&(node.matches(NATIVE_LAYER)||node.closest(NATIVE_LAYER)||node.querySelector(NATIVE_LAYER));
+   return node?.nodeType===1&&(node.matches(PAINT_LAYER+",["+PAINT_MARKER+"]")||node.closest(PAINT_LAYER)||node.querySelector(PAINT_LAYER));
   }
   const observer=new win.MutationObserver(records=>{
-   if(records.some(r=>r.target!==sheet&&(r.type==="attributes"?relevant(r.target):
-    relevant(r.target)&&!!r.target.closest?.(NATIVE_LAYER)||[...r.addedNodes,...r.removedNodes].some(relevant))))schedule();
+   if(records.some(r=>r.type==="attributes"?relevant(r.target):
+    !!r.target.closest?.(PAINT_LAYER)||[...r.addedNodes,...r.removedNodes].some(relevant)))schedule();
   });
-  observer.observe(doc.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class","style","fill","fill-opacity","opacity","stroke","filter","mask","d","visibility","display"]});
+  // Exclude our own marker from the filter to avoid self-triggered loops.
+  observer.observe(doc.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class","style","fill","fill-opacity","opacity","stroke","stroke-opacity","filter","mask","d","visibility","display"]});
   win.addEventListener("resize",schedule);win.addEventListener("popstate",schedule);
   schedule();return schedule;
  }
@@ -548,6 +549,6 @@ const IperPaperHighlight=(()=>{
    },0);
   },{capture:true});
  }
- return {sentence,visualLines,lineRun,coreOverlap,fillOverlaps,uniformPaint,installUniformHighlights,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
+ return {sentence,visualLines,lineRun,coreOverlap,fillOverlaps,uniformPaint,useGoldPaint,installUniformHighlights,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;

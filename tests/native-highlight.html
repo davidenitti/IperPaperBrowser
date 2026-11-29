@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><title>Native note fixture</title>
+<!doctype html><meta charset="utf-8"><title>Native note fixture</title><link rel="stylesheet" href="../src/native-highlight.css">
 <div class="page" data-page-number="1"><div class="textLayer" style="font:18px serif;width:650px;line-height:32px"><span>First sentence. We use Fig. 3 to demonstrate</span><br><span>the method. Last sentence.</span></div></div>
 <div class="page" data-page-number="2"><div class="textLayer" style="position:relative;font:18px serif;width:800px;height:200px">
 <span style="position:absolute;left:20px;top:0">First sentence. When asked what makes deep learning different,</span>
@@ -6,10 +6,15 @@
 <i style="position:absolute;left:20px;top:60px">descent,</i><span style="position:absolute;left:90px;top:60px">and benign overfitting (Zhang et al., 2021;</span>
 <span style="position:absolute;left:20px;top:90px">Nakkiran et al., 2020). Another sentence.</span>
 </div></div>
+<div class="page" data-page-number="3" style="position:relative;width:400px;height:120px;background:white;color:black">
+<p style="margin:0;padding:14px 12px;font:18px/30px serif">The first highlighted sentence.<br>The second highlighted sentence.</p>
+<svg class="axHighlightLayer axPageHighlights" style="position:absolute;inset:0;pointer-events:none" width="400" height="120" viewBox="0 0 400 120"><path fill="rgba(255, 215, 0, 0.25)" d="M8 14H390V48H8Z"/><path fill="rgba(255, 215, 0, 0.25)" d="M8 42H360V76H8Z"/></svg>
+</div>
 <div role="toolbar" id="toolbar" hidden><textarea placeholder="Ask AI a question, or save a note."></textarea><button aria-selected="true">Note</button><button aria-selected="false">Ask AI</button><button aria-label="Save note">Save note</button></div><pre id="result">Right-click method.</pre>
 <script src="../src/native-highlight.js"></script><script>
 const toolbar=document.querySelector("#toolbar");
 document.addEventListener("selectionchange",()=>{toolbar.hidden=getSelection().isCollapsed;});
 toolbar.querySelector('[aria-label="Save note"]').onclick=()=>{document.querySelector("#result").textContent="Native save: "+getSelection().toString();};
+IperPaperHighlight.installUniformHighlights(document,()=>true);
 IperPaperHighlight.install(document,()=>true);
 </script>

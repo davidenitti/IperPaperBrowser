@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.11 beta
+
+- Replace the previous group-opacity correction with the live-tested opaque light yellow (`#FFF5BF`) and layer-level multiply blending for uniform native gold highlights. Package the CSS as a content stylesheet, recognize the actual SVG layer by its native classes, and leave mixed or other highlight colors unchanged. No annotation geometry, persistence or permissions change.
+
 ## 0.2.10 beta
 
 - Composite uniform-color native alphaXiv SVG highlight layers at group opacity to avoid dark overlap bands without changing annotations. Leave mixed or unsupported paint layers untouched.

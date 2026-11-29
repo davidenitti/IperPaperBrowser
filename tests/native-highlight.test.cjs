@@ -125,3 +125,14 @@ test("section titles and enlarged standalone headings are isolated from prose",(
  const title=[item("Understanding deep learning",150,650,0,29),item("This paper explains the topic.",40,700,39),item("Further details.",40,600,67)];
  assert.equal(H.lineRun(title,1).first,1);
 });
+
+test("only the live-tested uniform gold paint enables multiply correction",()=>{
+ const layer={opacity:"1",mixBlendMode:"normal"};
+ const yellow={display:"inline",visibility:"visible",opacity:"1",fillOpacity:"1",mixBlendMode:"normal",stroke:"none",fill:"rgba(255, 215, 0, 0.25)"};
+ assert.equal(H.useGoldPaint([yellow,yellow],layer),true);
+ assert.equal(H.useGoldPaint([yellow,{...yellow,fill:"rgba(0, 215, 255, 0.25)"}],layer),false);
+ assert.equal(H.useGoldPaint([{...yellow,fill:"rgba(255, 215, 0, 0.4)"}],layer),false);
+ assert.equal(H.useGoldPaint([{...yellow,fill:"rgb(255, 245, 191)"}],layer),false);
+ assert.equal(H.useGoldPaint([yellow],{...layer,opacity:".5"}),false);
+ assert.equal(H.useGoldPaint([{...yellow,stroke:"red",strokeOpacity:"1"}],layer),false);
+});

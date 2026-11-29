@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "IperPaperBrowser",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "description": "Preview linked figures, equations, tables and theorems; open citations and highlight text in alphaXiv.",
   "permissions": [
     "storage"
@@ -35,7 +35,10 @@
         "src/native-highlight.js",
         "src/highlight-entry.js"
       ],
-      "run_at": "document_idle"
+      "run_at": "document_idle",
+      "css": [
+        "src/native-highlight.css"
+      ]
     }
   ],
   "browser_specific_settings": {

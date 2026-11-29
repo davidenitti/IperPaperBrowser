@@ -1,0 +1,9 @@
+/* Native alphaXiv highlight paint only. No geometry or annotation changes. */
+.axHighlightLayer.axPageHighlights[data-iperpaper-uniform-paint="gold"] {
+  opacity: 1 !important;
+  mix-blend-mode: multiply !important;
+}
+.axHighlightLayer.axPageHighlights[data-iperpaper-uniform-paint="gold"] > path {
+  fill: #fff5bf !important;
+  fill-opacity: 1 !important;
+}
