@@ -94,3 +94,34 @@ test("whole visual rows join a wrap after a short italic span at the right margi
  assert.equal(r.first,1);assert.equal(r.last,7);
  assert.deepEqual(r.rows.map(x=>[x.start,x.end]),[[1,1],[2,4],[5,6],[7,7]]);
 });
+
+test("uniform SVG fill composites once and mixed colors are left alone",()=>{
+ const layer={opacity:"1",mixBlendMode:"normal",filter:"none"};
+ const yellow={display:"inline",visibility:"visible",opacity:"1",fillOpacity:"1",mixBlendMode:"normal",stroke:"none",filter:"none",mask:"none",fill:"rgba(255, 215, 0, 0.25)"};
+ assert.deepEqual(H.uniformPaint([yellow,yellow],layer),{key:"255-215-0-0.25",rgb:[255,215,0],alpha:.25});
+ assert.equal(H.uniformPaint([yellow,{...yellow,fill:"rgba(0, 215, 255, 0.25)"}],layer),null);
+ assert.equal(H.uniformPaint([yellow,{...yellow,fill:"rgba(255, 215, 0, 0.4)"}],layer),null);
+ assert.equal(H.uniformPaint([yellow,{...yellow,stroke:"red"}],layer),null);
+ assert.equal(H.uniformPaint([yellow],{...layer,opacity:".5"}),null);
+});
+test("SVG duplicate detection uses path fill instead of multiline bounding box",()=>{
+ const win={DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}}};
+ const path={getScreenCTM:()=>({inverse:()=>({})}),getBoundingClientRect:()=>({left:0,right:400,top:0,bottom:42}),isPointInFill:p=>p.y<22||p.x<100};
+ assert.equal(H.fillOverlaps(path,{left:120,right:380,top:20,bottom:40},win),false);
+ assert.equal(H.fillOverlaps(path,{left:20,right:80,top:20,bottom:40},win),true);
+ assert.equal(H.fillOverlaps(path,{left:10,right:390,top:2,bottom:20},win),true);
+ assert.equal(H.fillOverlaps(path,{left:120,right:380,top:19,bottom:39},win),false);
+});
+test("thin rectangle overlap between adjacent rows does not block next sentence",()=>{
+ const old={left:0,right:400,top:0,bottom:23};
+ assert.equal(H.coreOverlap({left:0,right:400,top:20,bottom:40},old),false);
+ assert.equal(H.coreOverlap({left:0,right:400,top:2,bottom:22},old),true);
+});
+test("section titles and enlarged standalone headings are isolated from prose",()=>{
+ const item=(text,left,right,top,height=20)=>({node:{data:text},r:{left,right,top,bottom:top+height,height}});
+ const rows=[item("2.1 Generalization",40,350,0,22),item("The next sentence starts here.",40,700,34),item("A second sentence.",40,500,62)];
+ assert.equal(H.lineRun(rows,1).first,1);
+ assert.equal(H.lineRun(rows,0).last,0);
+ const title=[item("Understanding deep learning",150,650,0,29),item("This paper explains the topic.",40,700,39),item("Further details.",40,600,67)];
+ assert.equal(H.lineRun(title,1).first,1);
+});

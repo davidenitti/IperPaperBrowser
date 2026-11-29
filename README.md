@@ -2,7 +2,7 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.9 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
+**Version 0.2.10 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
 
@@ -36,7 +36,7 @@ Click a citation to open the native tooltip's destination in a new tab when iden
 
 ### Native highlighting
 
-Right-click a sentence or selection to create an alphaXiv highlight through its native Note → Save note interface. Numbered single-row equations may also work. Highlights are managed by alphaXiv; detected overlapping highlights are skipped.
+Right-click a sentence or selection to create an alphaXiv highlight through its native Note → Save note interface. Numbered single-row equations may also work. Highlights are managed by alphaXiv; duplicate coverage is checked against actual native SVG paths. Uniform-color native highlight layers are composited once to avoid darker overlaps.
 
 ## Installation
 
@@ -66,9 +66,9 @@ Reload the extension and refresh alphaXiv after updating the source. The codebas
 
 Hover linked equations, figures, tables or mathematical statements; Escape dismisses the preview. Ordinary links retain native navigation. Resolvable citations are opened in a new foreground tab. Citation lookup may request the paper's bibliography on demand. If a citation lookup or tab opening fails, a message appears; click the same citation again within 30 seconds to allow alphaXiv's original navigation.
 
-Right-click selectable text to select the sentence and attempt to save an empty native note using alphaXiv's current highlight color. Right-click a selection to highlight just that text. If the save control is unavailable, use the native toolbar manually. Shift+right-click keeps the browser context menu.
+Right-click selectable text to select the sentence (standalone section headings are isolated) and attempt to save an empty native note using alphaXiv's current highlight color. Right-click a selection to highlight just that text. If the save control is unavailable, use the native toolbar manually. Shift+right-click keeps the browser context menu.
 
-**Removal:** use alphaXiv's own annotation controls. Experimental automatic deletion and icon calibration were removed because the native annotation identity could not be reliably verified. The extension skips a new save if any line of the proposed selection overlaps a detected native highlight, including colored pointer-transparent overlays. A short in-memory reservation also blocks rapid repeat saves while the native mark appears. Detection depends on the rendered DOM and is not guaranteed for every reader layout.
+**Removal:** use alphaXiv's own annotation controls. Experimental automatic deletion and icon calibration were removed because the native annotation identity could not be reliably verified. The extension checks the central text band against the actual filled native SVG path, rather than its bounding rectangle, to avoid blocking adjacent sentences. A conservative rectangle fallback is used for other rendered mark types. Same-color native SVG layers with uniform transparency are normalized visually; mixed-color layers are left unchanged. A short in-memory reservation also blocks rapid repeat saves while the native mark appears. Detection depends on the rendered DOM and is not guaranteed for every reader layout.
 
 ## Limitations
 

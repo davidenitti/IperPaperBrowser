@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.10 beta
+
+- Composite uniform-color native alphaXiv SVG highlight layers at group opacity to avoid dark overlap bands without changing annotations. Leave mixed or unsupported paint layers untouched.
+- Detect actual filled SVG geometry at the center of selected text, rather than blocking on multi-line bounding boxes or thin overlap strips. Preserve the recent-save guard and native annotation controls.
+- Isolate numbered section headings, common section titles and larger standalone titles from adjacent prose. Enable the native highlight controls on alphaXiv-exclusive PDF readers as well.
+
 ## 0.2.9 beta
 
 - Improve right-click sentence selection across fragmented PDF text lines, italic text and citations. Use complete visual line bounds for wrap detection and avoid merging adjacent sentences when PDF spans omit whitespace. Preserve pre-existing manual selections, native saving and duplicate-highlight checks.

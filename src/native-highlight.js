@@ -64,7 +64,7 @@ const IperPaperHighlight=(()=>{
    const center=(r.top+r.bottom)/2;
    if(prev&&Math.abs(center-prev.center)<=h*.62&&r.left>=prev.lastLeft-h*1.5&&r.left-prev.right<=h*4){
     prev.end=i;prev.left=Math.min(prev.left,r.left);prev.right=Math.max(prev.right,r.right);
-    prev.top=Math.min(prev.top,r.top);prev.bottom=Math.max(prev.bottom,r.bottom);prev.lastLeft=r.left;
+    prev.top=Math.min(prev.top,r.top);prev.bottom=Math.max(prev.bottom,r.bottom);prev.height=Math.max(prev.height,r.height||r.bottom-r.top);prev.lastLeft=r.left;
     continue;
    }
    rows.push({start:i,end:i,left:r.left,right:r.right,top:r.top,bottom:r.bottom,center,height:r.height||r.bottom-r.top,lastLeft:r.left});
@@ -74,7 +74,19 @@ const IperPaperHighlight=(()=>{
  function lineRun(items,hit){
   const rows=visualLines(items),at=rows.findIndex(r=>r.start<=hit&&hit<=r.end);
   if(at<0)return null;
+  function heading(row,neighbor){
+   const t=items.slice(row.start,row.end+1).map(item=>item.node.data.trim()).filter(Boolean).join(" ").replace(/\s+/g," ").trim();
+   if(!t||t.length>160)return false;
+   // Numbered section titles and conventional standalone section names.
+   // Require title-like text, not a numbered sentence or equation.
+   if(/^(?:\d+(?:\.\d+)*\.?\s+|(?:Appendix|Chapter|Section)\s+[A-Z0-9]+[.:]?\s+)\p{Lu}/u.test(t)&&!/[.!?;]$/.test(t)&&t.split(/\s+/).length<=16)return true;
+   if(/^(?:abstract|introduction|background|related work|methods?|methodology|experiments?|results|discussion|conclusions?|limitations|references|acknowledg(?:e)?ments?|appendix)$/i.test(t))return true;
+   // Large titles need not have section numbers. Do not join a larger
+   // unpunctuated heading to the smaller body text.
+   return !!neighbor&&row.height>neighbor.height*1.22&&!/[.!?;]$/.test(t);
+  }
   function gap(a,b){
+   if(heading(a,b)||heading(b,a))return true;
    const h=Math.max(a.height,b.height,8),dy=b.center-a.center;
    if(dy<=h*.55||dy>h*2.15)return true;
    // Whole-line overlap or a modest indentation on the same column.
@@ -329,26 +341,76 @@ const IperPaperHighlight=(()=>{
   const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
   return w>Math.min(2,(a.right-a.left)*.35,(b.right-b.left)*.35)&&h>Math.min(2,(a.bottom-a.top)*.35,(b.bottom-b.top)*.35);
  }
+ const NATIVE_LAYER="svg.axHighlightLayer.axPageHighlights";
+ // Sample the central band of selectable text rather than the thin edges
+ // where consecutive native highlight paths can legitimately intersect.
+ function coreOverlap(a,b){
+  const w=Math.min(a.right,b.right)-Math.max(a.left,b.left);
+  const mid=(a.top+a.bottom)/2;
+  return w>Math.min(2,(a.right-a.left)*.35,(b.right-b.left)*.35)&&mid>b.top&&mid<b.bottom;
+ }
+ function fillOverlaps(el,line,win){
+  if(typeof el.isPointInFill!=="function"||typeof el.getScreenCTM!=="function")return false;
+  try{
+   const matrix=el.getScreenCTM();if(!matrix)return false;
+   const inverse=matrix.inverse(),r=el.getBoundingClientRect();
+   const y=(line.top+line.bottom)/2;
+   if(y<=r.top||y>=r.bottom)return false;
+   const inset=Math.min(2,(line.right-line.left)*.2);
+   const left=Math.max(line.left+inset,r.left),right=Math.min(line.right-inset,r.right);
+   if(right-left<=0)return false;
+   const count=Math.max(1,Math.min(160,Math.ceil((right-left)/4)));
+   for(let i=0;i<count;i++){
+    const x=left+(right-left)*(i+.5)/count;
+    if(el.isPointInFill(new win.DOMPoint(x,y).matrixTransform(inverse)))return true;
+   }
+  }catch{}
+  return false;
+ }
  function markRects(doc,layer,lines){
   const page=layer.closest(PAGE);if(!page)return [];
-  const pageRect=page.getBoundingClientRect(),out=[];
+  const pageRect=page.getBoundingClientRect(),out=[],win=doc.defaultView;
+  // The actual alphaXiv annotation layer is authoritative when present.
+  // Its multi-line paths are often L-shaped, so their bounding boxes are
+  // not a reliable representation of which text has been highlighted.
+  const nativeLayers=[...page.querySelectorAll(NATIVE_LAYER)].filter(el=>el.matches?.(NATIVE_LAYER));
+  if(nativeLayers.length){
+   for(const root of nativeLayers){
+    const rs=win.getComputedStyle(root);
+    if(rs.display==="none"||rs.visibility==="hidden"||Number(rs.opacity||1)===0)continue;
+    for(const el of root.children){
+     if(el.localName!=="path")continue;
+     const style=win.getComputedStyle(el);
+     if(style.display==="none"||style.visibility==="hidden"||Number(style.opacity||1)===0||Number(style.fillOpacity||1)===0||!coloredValue(style.fill))continue;
+     if(lines.some(l=>fillOverlaps(el,l,win)))out.push(el.getBoundingClientRect());
+    }
+   }
+   return out;
+  }
+  // Conservative fallback for other reader versions: inspect only visible,
+  // line-sized marks and never treat a whole highlight container as a mark.
   const maxHeight=Math.max(24,...lines.map(l=>l.bottom-l.top));
   const candidates=new Set([...page.querySelectorAll(HIGHLIGHT_SELECTOR),...page.querySelectorAll(COLOR_SELECTOR)]);
   for(const el of candidates){
    if(el===layer||!el.isConnected||el.closest(".linkAnnotation,[role=link],[data-annotation-type='link'],[data-type='link'],[role=toolbar],[role=dialog],#iperpaper-browser-preview"))continue;
-   if(el.matches("svg,g,text,tspan,canvas,img,input,textarea"))continue;
+   if(el.matches("svg,g,text,tspan,canvas,img,input,textarea,.axHighlightLayer,.axPageHighlights"))continue;
    const label=[el.getAttribute("class"),el.getAttribute("data-testid"),el.getAttribute("data-type"),el.getAttribute("data-annotation-type"),el.getAttribute("aria-label")].filter(Boolean).join(" ");
    if(/\b(?:link|bookmark|citation|toolbar|menu)\b/i.test(label)&&!/highlight/i.test(label))continue;
    const own=el.hasAttribute("data-highlight-id")||el.hasAttribute("data-highlight")||el.localName==="mark"||/highlight/i.test(label);
-   const style=doc.defaultView.getComputedStyle(el);
+   const style=win.getComputedStyle(el);
    if(style.display==="none"||style.visibility==="hidden"||Number(style.opacity||1)===0)continue;
    const colored=coloredValue(style.backgroundColor)||(el.namespaceURI==="http://www.w3.org/2000/svg"&&coloredValue(style.fill)&&Number(style.fillOpacity||1)>0);
    if(!own&&!colored)continue;
    if(!own&&el.closest(".textLayer")&&!el.matches("span,mark"))continue;
+   if(el.namespaceURI==="http://www.w3.org/2000/svg"&&typeof el.isPointInFill==="function"){
+    if(lines.some(l=>fillOverlaps(el,l,win)))out.push(el.getBoundingClientRect());
+    continue;
+   }
+   if(el.children?.length&&!colored)continue;
    for(const r of el.getClientRects()){
     const w=r.right-r.left,h=r.bottom-r.top;
     if(w<2||h<2||w>pageRect.width+2||h>maxHeight*2.2)continue;
-    if(lines.some(l=>rectOverlap(l,r)))out.push(r);
+    if(lines.some(l=>coreOverlap(l,r)))out.push(r);
    }
   }
   return out;
@@ -359,6 +421,58 @@ const IperPaperHighlight=(()=>{
  function rangeOverlapsHighlight(doc,layer,range){
   const lines=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
   return lines.length>0&&markRects(doc,layer,lines).length>0;
+ }
+ // Only normalize the precisely identified native SVG layer. Group opacity
+ // composites the union of same-colored paths once, preserving their shape,
+ // identities, native handlers and stored annotations.
+ function uniformPaint(styles,layerStyle){
+  if(!styles.length||Number(layerStyle.opacity)!==1||layerStyle.mixBlendMode!=="normal"||layerStyle.filter!=="none")return null;
+  let paint=null;
+  for(const style of styles){
+   if(style.display==="none"||style.visibility!=="visible"||Number(style.opacity)!==1||Number(style.fillOpacity)!==1||style.mixBlendMode!=="normal"||style.stroke!=="none"||style.filter!=="none"||style.mask!=="none"&&style.maskImage!=="none")return null;
+   const m=String(style.fill).match(/^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*(0?\.\d+)\s*\)$/);
+   if(!m)return null;
+   const rgb=m.slice(1,4).map(Number),alpha=Number(m[4]);
+   if(rgb.some(x=>x<0||x>255)||alpha<=0||alpha>=1||!coloredValue(style.fill))return null;
+   const key=rgb.join("-")+"-"+alpha;
+   if(paint&&paint.key!==key)return null;
+   paint={key,rgb,alpha};
+  }
+  return paint;
+ }
+ function installUniformHighlights(doc,enabled){
+  const win=doc.defaultView,marker="data-iperpaper-uniform-paint";
+  const sheet=doc.createElement("style");sheet.id="iperpaper-native-highlight-paint";
+  doc.documentElement.append(sheet);
+  let frame=0;
+  function refresh(){
+   frame=0;const rules=new Map();
+   for(const root of doc.querySelectorAll(NATIVE_LAYER)){
+    // Read the original computed paint, not our own override.
+    root.removeAttribute(marker);
+    if(!enabled())continue;
+    const children=[...root.children];
+    if(!children.length||children.some(el=>el.localName!=="path"))continue;
+    const paint=uniformPaint(children.map(el=>win.getComputedStyle(el)),win.getComputedStyle(root));
+    if(!paint)continue;
+    const sel=NATIVE_LAYER+"["+marker+'="'+paint.key+'"]';
+    rules.set(paint.key,sel+"{opacity:"+paint.alpha+" !important}"+sel+">path{fill:rgb("+paint.rgb.join(",")+") !important;fill-opacity:1 !important}");
+    root.setAttribute(marker,paint.key);
+   }
+   const css=[...rules.values()].join("\n");
+   if(sheet.textContent!==css)sheet.textContent=css;
+  }
+  function schedule(){if(!frame)frame=win.requestAnimationFrame(refresh);}
+  function relevant(node){
+   return node?.nodeType===1&&(node.matches(NATIVE_LAYER)||node.closest(NATIVE_LAYER)||node.querySelector(NATIVE_LAYER));
+  }
+  const observer=new win.MutationObserver(records=>{
+   if(records.some(r=>r.target!==sheet&&(r.type==="attributes"?relevant(r.target):
+    relevant(r.target)&&!!r.target.closest?.(NATIVE_LAYER)||[...r.addedNodes,...r.removedNodes].some(relevant))))schedule();
+  });
+  observer.observe(doc.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class","style","fill","fill-opacity","opacity","stroke","filter","mask","d","visibility","display"]});
+  win.addEventListener("resize",schedule);win.addEventListener("popstate",schedule);
+  schedule();return schedule;
  }
  function rangesOverlap(a,b){
   if(!a.startContainer.isConnected||!a.endContainer.isConnected)return false;
@@ -394,18 +508,20 @@ const IperPaperHighlight=(()=>{
    if(e.target.closest?.("input,textarea,[contenteditable=true],#iperpaper-browser-preview"))return;
    const layer=layerAt(doc,e.clientX,e.clientY);
    if(!layer)return;
-   // Leave existing annotations under the site's own controls.
-   if(nativeHighlightAt(doc,layer,e.clientX,e.clientY)){
-    reportRemoval("existing-highlight-use-native-controls");return;
-   }
+   // Determine the text range before checking for duplicate coverage.
+   // A click on a thin overlap strip alone must not block adjacent text.
    if(e.target.closest?.(".annotationEditorLayer button,.annotationLayer a,.linkAnnotation"))return;
    const old=snapshot;snapshot=null;
    const saved=old?.layer===layer&&Math.hypot(old.x-e.clientX,old.y-e.clientY)<8?old.range:null;
    const range=saved||rangeAt(doc,layer,e.clientX,e.clientY);
    if(!range)return;
    // Check the whole selected sentence, including partially marked lines.
-   if(rangeOverlapsHighlight(doc,layer,range)||recentOverlap(layer,range)){
+   if(rangeOverlapsHighlight(doc,layer,range)){
+    if(nativeHighlightAt(doc,layer,e.clientX,e.clientY)){reportRemoval("existing-highlight-use-native-controls");return;}
     e.preventDefault();e.stopImmediatePropagation();reportRemoval("overlap-skip-save");return;
+   }
+   if(recentOverlap(layer,range)){
+    e.preventDefault();e.stopImmediatePropagation();reportRemoval("recent-save-skip");return;
    }
    const selection=doc.getSelection();if(!selection)return;
    e.preventDefault();e.stopImmediatePropagation();
@@ -432,6 +548,6 @@ const IperPaperHighlight=(()=>{
    },0);
   },{capture:true});
  }
- return {sentence,visualLines,lineRun,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
+ return {sentence,visualLines,lineRun,coreOverlap,fillOverlaps,uniformPaint,installUniformHighlights,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;
