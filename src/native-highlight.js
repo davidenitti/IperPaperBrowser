@@ -381,7 +381,7 @@ const IperPaperHighlight=(()=>{
     for(const el of root.children){
      if(el.localName!=="path")continue;
      const style=win.getComputedStyle(el);
-     if(style.display==="none"||style.visibility==="hidden"||Number(style.opacity||1)===0||Number(style.fillOpacity||1)===0||!coloredValue(style.fill))continue;
+     if(style.display==="none"||style.visibility==="hidden"||Number(style.opacity||1)===0||Number(style.fillOpacity||1)===0||(!el.hasAttribute("data-iperpaper-pastel-path")&&!coloredValue(style.fill)))continue;
      if(lines.some(l=>fillOverlaps(el,l,win)))out.push(el.getBoundingClientRect());
     }
    }
@@ -422,64 +422,58 @@ const IperPaperHighlight=(()=>{
   const lines=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
   return lines.length>0&&markRects(doc,layer,lines).length>0;
  }
- // The live Firefox test confirmed that this SVG is above the PDF text:
- // opaque pastel yellow is safe only with multiply on the WHOLE layer.
- // Keep other colors/paint configurations native, rather than altering them.
+ // Composite opaque pastel paths once, with multiply on the native SVG.
+ // Reduce the original effective alpha by 20% for a slightly lighter tint.
  const PAINT_LAYER=NATIVE_LAYER;
- const PAINT_MARKER="data-iperpaper-uniform-paint",PATH_MARKER="data-iperpaper-gold-path";
+ const PAINT_MARKER="data-iperpaper-uniform-paint",PATH_MARKER="data-iperpaper-pastel-path",PAINT_VAR="--iperpaper-native-pastel";
+ const TINT_FACTOR=.8;
  function pathPaint(style){
-  // Ignore paths that do not paint anything (e.g. transient/hidden marks).
-  if(style.display==="none"||style.visibility==="hidden"||Number(style.opacity)===0||Number(style.fillOpacity)===0||style.fill==="none")return {hidden:true};
-  if(style.mixBlendMode!=="normal"||style.stroke&&style.stroke!=="none"&&Number(style.strokeOpacity)!==0)return null;
+  const opacity=Number(style.opacity),fillOpacity=Number(style.fillOpacity);
+  if(style.display==="none"||style.visibility==="hidden"||opacity===0||fillOpacity===0||style.fill==="none")return {hidden:true};
+  if(style.mixBlendMode!=="normal"||style.stroke&&style.stroke!=="none"&&Number(style.strokeOpacity)!==0||style.filter&&style.filter!=="none")return null;
   const m=String(style.fill).match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\s*\)$/);
   if(!m)return null;
-  const rgb=m.slice(1,4).map(Number),alpha=Number(m[4]??1)*Number(style.fillOpacity)*Number(style.opacity);
-  if(rgb.some(x=>x<0||x>255)||!Number.isFinite(alpha)||alpha<=0||alpha>1||!coloredValue(style.fill))return null;
-  return {key:rgb.join("-")+"-"+alpha,rgb,alpha};
+  const rgb=m.slice(1,4).map(Number),alpha=Number(m[4]??1)*fillOpacity*opacity;
+  if(rgb.some(x=>x<0||x>255)||!Number.isFinite(alpha)||alpha<=0||alpha>1)return null;
+  return {rgb,alpha};
  }
- function uniformPaint(styles,layerStyle){
-  if(!styles.length||Number(layerStyle.opacity)!==1||!["normal","multiply"].includes(layerStyle.mixBlendMode))return null;
-  let paint=null;
-  for(const style of styles){
-   const current=pathPaint(style);
-   if(!current)return null;
-   if(current.hidden)continue;
-   if(paint&&paint.key!==current.key)return null;
-   paint=current;
-  }
-  return paint;
+ function pastelColor(rgb,alpha){
+  return rgb.map(c=>Math.round(255+(c-255)*alpha*TINT_FACTOR));
  }
- function useGoldPaint(styles,layerStyle){
-  return uniformPaint(styles,layerStyle)?.key==="255-215-0-0.25";
- }
- // Mark only known gold paths, not arbitrary SVG children or other colors.
- // On a mixed layer the other paths retain their original fills and alpha;
- // the shared layer uses multiply, as in the verified Firefox experiment.
- function goldPathIndices(styles,layerStyle){
-  if(Number(layerStyle.opacity)!==1||!["normal","multiply"].includes(layerStyle.mixBlendMode))return [];
+ function pastelPaths(styles,layerStyle){
+  if(Number(layerStyle.opacity)!==1||!["normal","multiply"].includes(layerStyle.mixBlendMode)||layerStyle.filter&&layerStyle.filter!=="none")return [];
   const paints=styles.map(pathPaint);
   if(paints.some(p=>!p))return [];
-  return paints.flatMap((p,i)=>p.key==="255-215-0-0.25"?[i]:[]);
+  return paints.flatMap((p,i)=>p.hidden?[]:[{index:i,rgb:pastelColor(p.rgb,p.alpha)}]);
  }
  function installUniformHighlights(doc,enabled){
   const win=doc.defaultView;
   let frame=0;
+  const options={subtree:true,childList:true,attributes:true,attributeFilter:["class","style","fill","fill-opacity","opacity","stroke","stroke-opacity","filter","mask","d","visibility","display"]};
   function refresh(){
    frame=0;
-   // The packaged content stylesheet only matches marked layers. Remove
-   // our marker before reading native computed values on every refresh.
-   for(const root of doc.querySelectorAll(PAINT_LAYER+",["+PAINT_MARKER+"]")){
-    root.removeAttribute(PAINT_MARKER);
-    for(const path of root.querySelectorAll("["+PATH_MARKER+"]"))path.removeAttribute(PATH_MARKER);
-    if(!enabled()||!root.matches(PAINT_LAYER)||root.namespaceURI!=="http://www.w3.org/2000/svg"||!["svg","g"].includes(root.localName))continue;
-    const children=[...root.children].filter(el=>!["title","desc","defs"].includes(el.localName));
-    if(!children.length||children.some(el=>el.localName!=="path"))continue;
-    const indices=goldPathIndices(children.map(el=>win.getComputedStyle(el)),win.getComputedStyle(root));
-    if(indices.length){
-     root.setAttribute(PAINT_MARKER,"gold");
-     for(const i of indices)children[i].setAttribute(PATH_MARKER,"gold");
+   // Avoid observing our own custom-property writes. Native fill attributes,
+   // inline fill styles and annotation geometry are never changed.
+   observer.disconnect();
+   try{
+    for(const root of doc.querySelectorAll(PAINT_LAYER+",["+PAINT_MARKER+"]")){
+     root.removeAttribute(PAINT_MARKER);
+     for(const path of root.querySelectorAll("["+PATH_MARKER+"]")){
+      path.removeAttribute(PATH_MARKER);path.style.removeProperty(PAINT_VAR);
+     }
+     if(!enabled()||!root.matches(PAINT_LAYER)||root.namespaceURI!=="http://www.w3.org/2000/svg"||!["svg","g"].includes(root.localName))continue;
+     const children=[...root.children].filter(el=>!["title","desc","defs"].includes(el.localName));
+     if(!children.length||children.some(el=>el.localName!=="path"))continue;
+     const paints=pastelPaths(children.map(el=>win.getComputedStyle(el)),win.getComputedStyle(root));
+     if(paints.length){
+      root.setAttribute(PAINT_MARKER,"pastel");
+      for(const {index,rgb} of paints){
+       children[index].style.setProperty(PAINT_VAR,"rgb("+rgb.join(",")+")");
+       children[index].setAttribute(PATH_MARKER,"true");
+      }
+     }
     }
-   }
+   }finally{observer.observe(doc.documentElement,options);}
   }
   function schedule(){if(!frame)frame=win.requestAnimationFrame(refresh);}
   function relevant(node){
@@ -489,8 +483,7 @@ const IperPaperHighlight=(()=>{
    if(records.some(r=>r.type==="attributes"?relevant(r.target):
     !!r.target.closest?.(PAINT_LAYER)||[...r.addedNodes,...r.removedNodes].some(relevant)))schedule();
   });
-  // Exclude our own marker from the filter to avoid self-triggered loops.
-  observer.observe(doc.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["class","style","fill","fill-opacity","opacity","stroke","stroke-opacity","filter","mask","d","visibility","display"]});
+  observer.observe(doc.documentElement,options);
   win.addEventListener("resize",schedule);win.addEventListener("popstate",schedule);
   schedule();return schedule;
  }
@@ -602,6 +595,6 @@ const IperPaperHighlight=(()=>{
    },0);
   },{capture:true});
  }
- return {sentence,visualLines,lineRun,coreOverlap,fillOverlaps,uniformPaint,useGoldPaint,goldPathIndices,watchPendingSave,installUniformHighlights,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
+ return {sentence,visualLines,lineRun,coreOverlap,fillOverlaps,pastelColor,pastelPaths,watchPendingSave,installUniformHighlights,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;

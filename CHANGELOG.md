@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.13 beta
+
+- Generalize highlight normalization to supported solid RGB colors. Compute an opaque pastel against white using 80% of the original effective alpha (25% becomes 20%), and apply layer-level multiply blending. Preserve native color and annotation data; different colors follow native drawing order. Unsupported layers are left unchanged.
+
 ## 0.2.12 beta
 
 - Normalize verified gold paths individually within native highlight layers, including mixed-color layers and equivalent split-alpha paint. Preserve other path fills, ignore hidden marks, and retain multiply blending on the shared layer.

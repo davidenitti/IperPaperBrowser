@@ -95,14 +95,13 @@ test("whole visual rows join a wrap after a short italic span at the right margi
  assert.deepEqual(r.rows.map(x=>[x.start,x.end]),[[1,1],[2,4],[5,6],[7,7]]);
 });
 
-test("uniform SVG fill composites once and mixed colors are left alone",()=>{
- const layer={opacity:"1",mixBlendMode:"normal",filter:"none"};
- const yellow={display:"inline",visibility:"visible",opacity:"1",fillOpacity:"1",mixBlendMode:"normal",stroke:"none",filter:"none",mask:"none",fill:"rgba(255, 215, 0, 0.25)"};
- assert.deepEqual(H.uniformPaint([yellow,yellow],layer),{key:"255-215-0-0.25",rgb:[255,215,0],alpha:.25});
- assert.equal(H.uniformPaint([yellow,{...yellow,fill:"rgba(0, 215, 255, 0.25)"}],layer),null);
- assert.equal(H.uniformPaint([yellow,{...yellow,fill:"rgba(255, 215, 0, 0.4)"}],layer),null);
- assert.equal(H.uniformPaint([yellow,{...yellow,stroke:"red"}],layer),null);
- assert.equal(H.uniformPaint([yellow],{...layer,opacity:".5"}),null);
+test("pastel formula reduces native tint by 20 percent for every RGB color",()=>{
+ assert.deepEqual(H.pastelColor([255,215,0],.25),[255,247,204]);
+ assert.deepEqual(H.pastelColor([0,255,0],.25),[204,255,204]);
+ assert.deepEqual(H.pastelColor([0,0,255],.25),[204,204,255]);
+ assert.deepEqual(H.pastelColor([255,0,0],.25),[255,204,204]);
+ assert.deepEqual(H.pastelColor([255,255,255],.25),[255,255,255]);
+ assert.deepEqual(H.pastelColor([0,0,0],.5),[153,153,153]);
 });
 test("SVG duplicate detection uses path fill instead of multiline bounding box",()=>{
  const win={DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}}};
@@ -126,25 +125,17 @@ test("section titles and enlarged standalone headings are isolated from prose",(
  assert.equal(H.lineRun(title,1).first,1);
 });
 
-test("only the live-tested uniform gold paint enables multiply correction",()=>{
- const layer={opacity:"1",mixBlendMode:"normal"};
- const yellow={display:"inline",visibility:"visible",opacity:"1",fillOpacity:"1",mixBlendMode:"normal",stroke:"none",fill:"rgba(255, 215, 0, 0.25)"};
- assert.equal(H.useGoldPaint([yellow,yellow],layer),true);
- assert.equal(H.useGoldPaint([yellow,{...yellow,fill:"rgba(0, 215, 255, 0.25)"}],layer),false);
- assert.equal(H.useGoldPaint([{...yellow,fill:"rgba(255, 215, 0, 0.4)"}],layer),false);
- assert.equal(H.useGoldPaint([{...yellow,fill:"rgb(255, 245, 191)"}],layer),false);
- assert.equal(H.useGoldPaint([yellow],{...layer,opacity:".5"}),false);
- assert.equal(H.useGoldPaint([{...yellow,stroke:"red",strokeOpacity:"1"}],layer),false);
-});
-
-test("gold paint supports mixed colors, hidden paths and separate native alpha",()=>{
- const layer={opacity:"1",mixBlendMode:"normal"};
+test("mixed SVG colors use their own lighter pastel and hidden paths remain hidden",()=>{
+ const layer={opacity:"1",mixBlendMode:"normal",filter:"none"};
  const gold={display:"inline",visibility:"visible",opacity:"1",fillOpacity:"1",mixBlendMode:"normal",stroke:"none",fill:"rgba(255, 215, 0, 0.25)"};
- const blue={...gold,fill:"rgba(0, 215, 255, 0.25)"};
- assert.deepEqual(H.goldPathIndices([gold,blue,gold],layer),[0,2]);
- assert.deepEqual(H.goldPathIndices([gold,{...gold,fill:"rgb(255, 215, 0)",fillOpacity:".25"},{...gold,display:"none"}],layer),[0,1]);
- assert.deepEqual(H.goldPathIndices([gold,{...gold,fill:"url(#gradient)"}],layer),[]);
- assert.deepEqual(H.goldPathIndices([gold],{...layer,opacity:".5"}),[]);
+ const blue={...gold,fill:"rgba(0, 0, 255, 0.25)"};
+ assert.deepEqual(H.pastelPaths([gold,blue,gold],layer),[{index:0,rgb:[255,247,204]},{index:1,rgb:[204,204,255]},{index:2,rgb:[255,247,204]}]);
+ assert.deepEqual(H.pastelPaths([gold,{...gold,fill:"rgb(255, 215, 0)",fillOpacity:".25"},{...gold,display:"none"}],layer),[{index:0,rgb:[255,247,204]},{index:1,rgb:[255,247,204]}]);
+ assert.deepEqual(H.pastelPaths([{...gold,fill:"rgb(255, 215, 0)",opacity:".5",fillOpacity:".5"}],layer),[{index:0,rgb:[255,247,204]}]);
+ assert.deepEqual(H.pastelPaths([gold,{...gold,fill:"url(#gradient)"}],layer),[]);
+ assert.deepEqual(H.pastelPaths([gold],{...layer,opacity:".5"}),[]);
+ assert.deepEqual(H.pastelPaths([{...gold,stroke:"red",strokeOpacity:"1"}],layer),[]);
+ assert.deepEqual(H.pastelPaths([{...gold,filter:"url(#filter)"}],layer),[]);
 });
 test("save guard releases when a native mark appears and cannot block re-highlighting after deletion",()=>{
  let covered=false,release=0,callback,poll,timeout,disconnected=0;

@@ -1,12 +1,10 @@
 /* Native alphaXiv highlight paint only. No geometry or annotation changes. */
-.axHighlightLayer.axPageHighlights[data-iperpaper-uniform-paint="gold"] {
+.axHighlightLayer.axPageHighlights[data-iperpaper-uniform-paint="pastel"] {
   opacity: 1 !important;
   mix-blend-mode: multiply !important;
 }
-.axHighlightLayer.axPageHighlights[data-iperpaper-uniform-paint="gold"] > path[data-iperpaper-gold-path="gold"] {
-  fill: #fff5bf !important;
+.axHighlightLayer.axPageHighlights[data-iperpaper-uniform-paint="pastel"] > path[data-iperpaper-pastel-path="true"] {
+  fill: var(--iperpaper-native-pastel) !important;
   fill-opacity: 1 !important;
+  opacity: 1 !important;
 }
-
-/* Native alpha can also be expressed as element opacity. */
-.axHighlightLayer.axPageHighlights[data-iperpaper-uniform-paint="gold"] > path[data-iperpaper-gold-path="gold"] { opacity: 1 !important; }
