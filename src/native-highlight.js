@@ -2,15 +2,48 @@
 // Native highlight integration. No annotation storage, overlays, API writes or auth access.
 const IperPaperHighlight=(()=>{
  const PAGE=".page,[data-page-number]", LAYER=".textLayer";
- const abbreviations=/(?:\bet\s+al|\b(?:e\.g|i\.e|cf|vs|etc|figs?|eqs?|secs?|refs?|tab|dr|mr|mrs|prof|no|vol|pp|approx|resp|al|st))\.$/i;
+ const abbreviations=/(?:\bet\s+al|\b(?:e\.g|i\.e|cf|vs|figs?|eqs?|secs?|refs?|tab|dr|mr|mrs|prof|no|vol|pp|approx|resp|al|st))\.$/i;
  function sentence(text,offset){
   if(!text.trim()||offset<0||offset>=text.length)return null;
-  const cuts=[0];
-  const punctuation=/[.!?]+(?:["'’”)\]]+)?(?=\s|$)/g;
-  for(const match of text.matchAll(punctuation)){
-   const end=match.index+match[0].length;
-   if(match[0][0]==="."&&(abbreviations.test(text.slice(Math.max(0,match.index-24),match.index+1))||/\b[A-Z]\.$/.test(text.slice(Math.max(0,match.index-2),match.index+1))))continue;
-   cuts.push(end);
+  const cuts=[0],groups=[];
+  // Citation periods, decimal numbers and initials are not sentence ends.
+  // PDF spans can omit a space after terminal punctuation, so recognize
+  // a capitalized next sentence even when those spans touch.
+  for(let i=0;i<text.length;i++){
+   const ch=text[i];
+   if(ch==="("||ch==="["){groups.push(ch);continue;}
+   if(ch===")"||ch==="]"){
+    if(groups.at(-1)===(ch===")"?"(":"["))groups.pop();
+    continue;
+   }
+   if(!/[.!?]/.test(ch))continue;
+   if(ch==="."&&/\d/.test(text[i-1]||"")&&/\d/.test(text[i+1]||""))continue;
+   let end=i+1;
+   while(end<text.length&&/[.!?]/.test(text[end]))end++;
+   const remaining=groups.slice();
+   while(end<text.length&&/["'’”)\]]/.test(text[end])){
+    const closer=text[end];
+    if(remaining.at(-1)===(closer===")"?"(":closer==="]"?"[":null))remaining.pop();
+    end++;
+   }
+   if(remaining.length)continue;
+   const tail=text.slice(Math.max(0,i-24),i+1),next=text.slice(end).trimStart();
+   if(ch==="."&&(abbreviations.test(tail)||/\b[A-Z]\.$/.test(tail)))continue;
+   if(ch==="."&&/\betc\.$/i.test(tail)&&next&&!/^[\p{Lu}]/u.test(next))continue;
+   if(ch==="."&&/\b(?:e|i)\.$/i.test(tail)&&/^[gi]\./i.test(next))continue;
+   // Do not split words, URLs, or decimal-like tokens. A period directly
+   // before an uppercase letter can also be a lost PDF inter-span space.
+   if(end<text.length&&!/\s/.test(text[end])&&!/^[\p{Lu}]/u.test(text.slice(end)))continue;
+   // Keep a trailing citation with its sentence, not the next sentence.
+   // Bracketed numbers or author/year markers only, not arbitrary prose.
+   let citationEnd=end;
+   while(true){
+    const m=text.slice(citationEnd).match(/^\s*(?:\[(?:\d+(?:\s*[,;–-]\s*\d+)*|[A-Za-z][A-Za-z0-9 ,;-]{0,50}\d{2,4}[a-z]?)\]|\([^()\n]{1,250}\b(?:19|20)\d{2}[a-z]?[^()\n]*\))(?=\s|[.!?]|$)/);
+    if(!m)break;
+    citationEnd+=m[0].length;
+   }
+   if(citationEnd>end){end=citationEnd;if(/[.!?]/.test(text[end]||""))end++;}
+   cuts.push(end);groups.length=0;i=end-1;
   }
   if(cuts.at(-1)!==text.length)cuts.push(text.length);
   for(let i=1;i<cuts.length;i++){
@@ -20,6 +53,38 @@ const IperPaperHighlight=(()=>{
    if(offset>=start&&offset<end&&end-start<=2400)return {start,end};
   }
   return null;
+ }
+ // Build contiguous visual lines in DOM order before checking wraps. Comparing
+ // only the last italic/math span of one row with the first span of the next
+ // can incorrectly classify an ordinary wrap as a column change.
+ function visualLines(items){
+  const rows=[];
+  for(let i=0;i<items.length;i++){
+   const r=items[i].r,prev=rows.at(-1),h=Math.max(r.height||r.bottom-r.top,prev?.height||0,8);
+   const center=(r.top+r.bottom)/2;
+   if(prev&&Math.abs(center-prev.center)<=h*.62&&r.left>=prev.lastLeft-h*1.5&&r.left-prev.right<=h*4){
+    prev.end=i;prev.left=Math.min(prev.left,r.left);prev.right=Math.max(prev.right,r.right);
+    prev.top=Math.min(prev.top,r.top);prev.bottom=Math.max(prev.bottom,r.bottom);prev.lastLeft=r.left;
+    continue;
+   }
+   rows.push({start:i,end:i,left:r.left,right:r.right,top:r.top,bottom:r.bottom,center,height:r.height||r.bottom-r.top,lastLeft:r.left});
+  }
+  return rows;
+ }
+ function lineRun(items,hit){
+  const rows=visualLines(items),at=rows.findIndex(r=>r.start<=hit&&hit<=r.end);
+  if(at<0)return null;
+  function gap(a,b){
+   const h=Math.max(a.height,b.height,8),dy=b.center-a.center;
+   if(dy<=h*.55||dy>h*2.15)return true;
+   // Whole-line overlap or a modest indentation on the same column.
+   if(b.left>a.right+h*2||b.right<a.left-h*2)return true;
+   return false;
+  }
+  let first=at,last=at;
+  while(first>0&&hit-rows[first-1].start<=400&&!gap(rows[first-1],rows[first]))first--;
+  while(last+1<rows.length&&rows[last+1].end-hit<=400&&!gap(rows[last],rows[last+1]))last++;
+  return {first:rows[first].start,last:rows[last].end,row:rows[at],rows:rows.slice(first,last+1)};
  }
  function contains(r,x,y,pad=0){return x>=r.left-pad&&x<=r.right+pad&&y>=r.top-pad&&y<=r.bottom+pad;}
  function layerAt(doc,x,y){
@@ -58,24 +123,15 @@ const IperPaperHighlight=(()=>{
    const score=Math.abs(x-(r.left+r.right)/2)+Math.abs(y-(r.top+r.bottom)/2)*.2;
    if(score<dist){dist=score;char=i;}
   }
-  // Keep the PDF DOM reading order, but stop at large vertical gaps, column
-  // changes and separate same-line blocks. Never span two PDF pages.
-  function gap(a,b){
-   const h=Math.max(a.height,b.height,8),dy=b.top-a.top;
-   if(Math.abs(dy)<=h*.72)return b.left<a.left-h*2||b.left-a.right>h*4;
-   if(dy< -h*.72||dy>h*2.15)return true;
-   if(b.left>a.right+h*2||b.right<a.left-h*2)return true;
-   return false;
-  }
-  let first=hit,last=hit;
-  while(first>0&&hit-first<400&&!gap(items[first-1].r,items[first].r))first--;
-  while(last+1<items.length&&last-hit<400&&!gap(items[last].r,items[last+1].r))last++;
+  const run=lineRun(items,hit);if(!run)return null;
+  const {first,last}=run;
+  const rowStarts=new Set(run.rows.map(r=>r.start));
   let text="",offset=-1;const positions=[];
   for(let i=first;i<=last;i++){
    const item=items[i],prev=items[i-1];
    if(i>first){
     const h=Math.max(item.r.height,prev.r.height,8);
-    if(Math.abs(item.r.top-prev.r.top)>h*.6||item.r.left-prev.r.right>h*.14){
+    if(rowStarts.has(i)||item.r.left-prev.r.right>h*.10||(/[.!?]["'’”\)\]]*$/.test(text)&&/^\p{Lu}/u.test(item.node.data))){
      if(!/\s$/.test(text)&&!/^\s/.test(item.node.data))text+=" ";
     }
    }
@@ -86,7 +142,7 @@ const IperPaperHighlight=(()=>{
   // An isolated numbered display equation: select its actual row, including
   // the equation number if it is in the same contiguous DOM run.
   // Multi-row/unnumbered equations intentionally use manual selection.
-  const row=items.filter(item=>Math.abs((item.r.top+item.r.bottom)/2-(items[hit].r.top+items[hit].r.bottom)/2)<Math.max(item.r.height,items[hit].r.height)*.7);
+  const row=items.slice(run.row.start,run.row.end+1);
   const rowText=row.map(item=>item.node.data).join(" ");
   let bounds=sentence(text,offset);
   if(/\(\s*\d+(?:\.\d+)*[a-z]?\s*\)\s*$/i.test(rowText)&&/[=∫∑∏≤≥≈]/.test(rowText)&&!/[\p{L}]{4,}\s+[\p{L}]{4,}\s+[\p{L}]{4,}/u.test(rowText)){
@@ -345,7 +401,7 @@ const IperPaperHighlight=(()=>{
    if(e.target.closest?.(".annotationEditorLayer button,.annotationLayer a,.linkAnnotation"))return;
    const old=snapshot;snapshot=null;
    const saved=old?.layer===layer&&Math.hypot(old.x-e.clientX,old.y-e.clientY)<8?old.range:null;
-   const range=saved||selectedAt(doc,layer,e.clientX,e.clientY)||rangeAt(doc,layer,e.clientX,e.clientY);
+   const range=saved||rangeAt(doc,layer,e.clientX,e.clientY);
    if(!range)return;
    // Check the whole selected sentence, including partially marked lines.
    if(rangeOverlapsHighlight(doc,layer,range)||recentOverlap(layer,range)){
@@ -376,6 +432,6 @@ const IperPaperHighlight=(()=>{
    },0);
   },{capture:true});
  }
- return {sentence,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
+ return {sentence,visualLines,lineRun,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;

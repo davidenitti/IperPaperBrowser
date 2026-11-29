@@ -53,3 +53,44 @@ test("unlabelled colored overlay blocks a partially overlapping sentence",()=>{
  assert.equal(H.nativeHighlightAt(doc,layer,75,17),true);
  assert.equal(H.nativeHighlightAt(doc,layer,150,17),false);
 });
+
+test("sentences include author-year citations across italic text fragments",()=>{
+ const text="Deep neural networks are often considered mysterious and different from other model classes, with behaviour that can defy the conventional wisdom about generalization. When asked what makes deep learning different, it is common to point to phenomena such as overparametrization, double descent, and benign overfitting (Zhang et al., 2021; Nakkiran et al., 2020; Belkin et al., 2019; Shazeer et al., 2017). Another sentence.";
+ const expected=text.slice(text.indexOf("When"),text.indexOf(" Another sentence"));
+ for(const word of ["When","double","descent","overfitting","Shazeer"]){
+  const r=H.sentence(text,text.indexOf(word));assert.equal(text.slice(r.start,r.end),expected);
+ }
+});
+test("adjacent sentences with missing PDF spaces remain separate",()=>{
+ const t="First sentence.Second sentence (Smith et al., 2020).Third sentence.";
+ for(const [word,want] of [["First","First sentence."],["Second","Second sentence (Smith et al., 2020)."],["Third","Third sentence."]]){
+  const r=H.sentence(t,t.indexOf(word));assert.equal(t.slice(r.start,r.end),want);
+ }
+});
+test("trailing citations and sentence-ending etc are retained without merging sentences",()=>{
+ for(const [text,word,want] of [
+  ["This is a result. [12] Another result.","result","This is a result. [12]"],
+  ["We consider models, algorithms, etc. Another approach.","models","We consider models, algorithms, etc."],
+  ["We use e.g. this example. Next.","example","We use e.g. this example."],
+  ["We use 3.14 as a threshold. Next.","threshold","We use 3.14 as a threshold."]
+ ]){
+  const r=H.sentence(text,text.indexOf(word));assert.equal(text.slice(r.start,r.end),want);
+ }
+});
+test("whole visual rows join a wrap after a short italic span at the right margin",()=>{
+ const item=(text,left,right,top,height=20)=>({node:{data:text},r:{left,right,top,bottom:top+height,height}});
+ const items=[
+  item("Earlier paragraph.",40,400,0),
+  item("When asked what makes deep learning different,",40,700,60),
+  item("it is common to point to phenomena such as",40,590,88),
+  item("overparametrization,",590,760,87),
+  item("double",760,825,87),
+  item("descent,",40,120,116),
+  item("and benign overfitting (Zhang et al., 2021;",125,800,116),
+  item("Nakkiran et al., 2020).",40,400,144),
+  item("Different column.",880,1100,60),
+ ];
+ const r=H.lineRun(items,4);
+ assert.equal(r.first,1);assert.equal(r.last,7);
+ assert.deepEqual(r.rows.map(x=>[x.start,x.end]),[[1,1],[2,4],[5,6],[7,7]]);
+});

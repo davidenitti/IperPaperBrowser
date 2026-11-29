@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.9 beta
+
+- Improve right-click sentence selection across fragmented PDF text lines, italic text and citations. Use complete visual line bounds for wrap detection and avoid merging adjacent sentences when PDF spans omit whitespace. Preserve pre-existing manual selections, native saving and duplicate-highlight checks.
+
 ## 0.2.8 beta
 
 - Fix citation navigation from alphaXiv-exclusive publications by separating validated reader identity from arXiv network identity. Open identifiable native destinations in a new tab; reject arXiv requests for custom reader IDs and keep unresolved native actions intact. Block same-paper destinations for custom IDs as well.
