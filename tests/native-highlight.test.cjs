@@ -136,3 +136,29 @@ test("only the live-tested uniform gold paint enables multiply correction",()=>{
  assert.equal(H.useGoldPaint([yellow],{...layer,opacity:".5"}),false);
  assert.equal(H.useGoldPaint([{...yellow,stroke:"red",strokeOpacity:"1"}],layer),false);
 });
+
+test("gold paint supports mixed colors, hidden paths and separate native alpha",()=>{
+ const layer={opacity:"1",mixBlendMode:"normal"};
+ const gold={display:"inline",visibility:"visible",opacity:"1",fillOpacity:"1",mixBlendMode:"normal",stroke:"none",fill:"rgba(255, 215, 0, 0.25)"};
+ const blue={...gold,fill:"rgba(0, 215, 255, 0.25)"};
+ assert.deepEqual(H.goldPathIndices([gold,blue,gold],layer),[0,2]);
+ assert.deepEqual(H.goldPathIndices([gold,{...gold,fill:"rgb(255, 215, 0)",fillOpacity:".25"},{...gold,display:"none"}],layer),[0,1]);
+ assert.deepEqual(H.goldPathIndices([gold,{...gold,fill:"url(#gradient)"}],layer),[]);
+ assert.deepEqual(H.goldPathIndices([gold],{...layer,opacity:".5"}),[]);
+});
+test("save guard releases when a native mark appears and cannot block re-highlighting after deletion",()=>{
+ let covered=false,release=0,callback,poll,timeout,disconnected=0;
+ const win={MutationObserver:class{constructor(cb){callback=cb;}observe(){}disconnect(){disconnected++;}},setTimeout(fn){timeout=fn;return 1;},clearTimeout(){},setInterval(fn){poll=fn;return 2;},clearInterval(){}};
+ const page={isConnected:true};
+ const guard=H.watchPendingSave(win,page,()=>covered,()=>release++);
+ guard.check();assert.equal(release,0);
+ covered=true;callback([]);assert.equal(release,1);
+ covered=false;guard.check();poll();timeout();assert.equal(release,1);assert.equal(disconnected,1);
+});
+test("native path deletion releases an unconfirmed save reservation",()=>{
+ let callback,released=0;
+ const win={MutationObserver:class{constructor(cb){callback=cb;}observe(){}disconnect(){}},setTimeout(){return 1;},clearTimeout(){},setInterval(){return 2;},clearInterval(){}};
+ H.watchPendingSave(win,{isConnected:true},()=>false,()=>released++);
+ callback([{type:"childList",target:{closest:()=>({})},removedNodes:[{nodeType:1,localName:"path"}]}]);
+ assert.equal(released,1);
+});

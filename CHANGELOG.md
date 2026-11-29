@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.12 beta
+
+- Normalize verified gold paths individually within native highlight layers, including mixed-color layers and equivalent split-alpha paint. Preserve other path fills, ignore hidden marks, and retain multiply blending on the shared layer.
+- Release the in-flight highlight reservation when native geometry appears or a native deletion is observed; reduce the fallback timeout to two seconds. Deleted highlights can be recreated without a stale 15-second reservation.
+
 ## 0.2.11 beta
 
 - Replace the previous group-opacity correction with the live-tested opaque light yellow (`#FFF5BF`) and layer-level multiply blending for uniform native gold highlights. Package the CSS as a content stylesheet, recognize the actual SVG layer by its native classes, and leave mixed or other highlight colors unchanged. No annotation geometry, persistence or permissions change.

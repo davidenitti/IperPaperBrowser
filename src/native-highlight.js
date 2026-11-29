@@ -341,7 +341,7 @@ const IperPaperHighlight=(()=>{
   const w=Math.min(a.right,b.right)-Math.max(a.left,b.left),h=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
   return w>Math.min(2,(a.right-a.left)*.35,(b.right-b.left)*.35)&&h>Math.min(2,(a.bottom-a.top)*.35,(b.bottom-b.top)*.35);
  }
- const NATIVE_LAYER="svg.axHighlightLayer.axPageHighlights";
+ const NATIVE_LAYER=".axHighlightLayer.axPageHighlights";
  // Sample the central band of selectable text rather than the thin edges
  // where consecutive native highlight paths can legitimately intersect.
  function coreOverlap(a,b){
@@ -373,7 +373,7 @@ const IperPaperHighlight=(()=>{
   // The actual alphaXiv annotation layer is authoritative when present.
   // Its multi-line paths are often L-shaped, so their bounding boxes are
   // not a reliable representation of which text has been highlighted.
-  const nativeLayers=[...page.querySelectorAll(NATIVE_LAYER)].filter(el=>el.matches?.(NATIVE_LAYER));
+  const nativeLayers=[...page.querySelectorAll(NATIVE_LAYER)].filter(el=>el.namespaceURI==="http://www.w3.org/2000/svg"&&["svg","g"].includes(el.localName));
   if(nativeLayers.length){
    for(const root of nativeLayers){
     const rs=win.getComputedStyle(root);
@@ -425,27 +425,41 @@ const IperPaperHighlight=(()=>{
  // The live Firefox test confirmed that this SVG is above the PDF text:
  // opaque pastel yellow is safe only with multiply on the WHOLE layer.
  // Keep other colors/paint configurations native, rather than altering them.
- const PAINT_LAYER=".axHighlightLayer.axPageHighlights";
- const PAINT_MARKER="data-iperpaper-uniform-paint";
+ const PAINT_LAYER=NATIVE_LAYER;
+ const PAINT_MARKER="data-iperpaper-uniform-paint",PATH_MARKER="data-iperpaper-gold-path";
+ function pathPaint(style){
+  // Ignore paths that do not paint anything (e.g. transient/hidden marks).
+  if(style.display==="none"||style.visibility==="hidden"||Number(style.opacity)===0||Number(style.fillOpacity)===0||style.fill==="none")return {hidden:true};
+  if(style.mixBlendMode!=="normal"||style.stroke&&style.stroke!=="none"&&Number(style.strokeOpacity)!==0)return null;
+  const m=String(style.fill).match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\s*\)$/);
+  if(!m)return null;
+  const rgb=m.slice(1,4).map(Number),alpha=Number(m[4]??1)*Number(style.fillOpacity)*Number(style.opacity);
+  if(rgb.some(x=>x<0||x>255)||!Number.isFinite(alpha)||alpha<=0||alpha>1||!coloredValue(style.fill))return null;
+  return {key:rgb.join("-")+"-"+alpha,rgb,alpha};
+ }
  function uniformPaint(styles,layerStyle){
   if(!styles.length||Number(layerStyle.opacity)!==1||!["normal","multiply"].includes(layerStyle.mixBlendMode))return null;
   let paint=null;
   for(const style of styles){
-   if(style.display==="none"||style.visibility==="hidden"||Number(style.opacity)!==1||Number(style.fillOpacity)!==1||style.mixBlendMode!=="normal")return null;
-   // Firefox and Chromium serialize the observed native fill as rgba().
-   const m=String(style.fill).match(/^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*(0?\.\d+)\s*\)$/);
-   if(!m)return null;
-   const rgb=m.slice(1,4).map(Number),alpha=Number(m[4]);
-   if(rgb.some(x=>x<0||x>255)||alpha<=0||alpha>=1||!coloredValue(style.fill))return null;
-   if(style.stroke&&style.stroke!=="none"&&Number(style.strokeOpacity)!==0)return null;
-   const key=rgb.join("-")+"-"+alpha;
-   if(paint&&paint.key!==key)return null;
-   paint={key,rgb,alpha};
+   const current=pathPaint(style);
+   if(!current)return null;
+   if(current.hidden)continue;
+   if(paint&&paint.key!==current.key)return null;
+   paint=current;
   }
   return paint;
  }
  function useGoldPaint(styles,layerStyle){
   return uniformPaint(styles,layerStyle)?.key==="255-215-0-0.25";
+ }
+ // Mark only known gold paths, not arbitrary SVG children or other colors.
+ // On a mixed layer the other paths retain their original fills and alpha;
+ // the shared layer uses multiply, as in the verified Firefox experiment.
+ function goldPathIndices(styles,layerStyle){
+  if(Number(layerStyle.opacity)!==1||!["normal","multiply"].includes(layerStyle.mixBlendMode))return [];
+  const paints=styles.map(pathPaint);
+  if(paints.some(p=>!p))return [];
+  return paints.flatMap((p,i)=>p.key==="255-215-0-0.25"?[i]:[]);
  }
  function installUniformHighlights(doc,enabled){
   const win=doc.defaultView;
@@ -456,10 +470,15 @@ const IperPaperHighlight=(()=>{
    // our marker before reading native computed values on every refresh.
    for(const root of doc.querySelectorAll(PAINT_LAYER+",["+PAINT_MARKER+"]")){
     root.removeAttribute(PAINT_MARKER);
+    for(const path of root.querySelectorAll("["+PATH_MARKER+"]"))path.removeAttribute(PATH_MARKER);
     if(!enabled()||!root.matches(PAINT_LAYER)||root.namespaceURI!=="http://www.w3.org/2000/svg"||!["svg","g"].includes(root.localName))continue;
     const children=[...root.children].filter(el=>!["title","desc","defs"].includes(el.localName));
     if(!children.length||children.some(el=>el.localName!=="path"))continue;
-    if(useGoldPaint(children.map(el=>win.getComputedStyle(el)),win.getComputedStyle(root)))root.setAttribute(PAINT_MARKER,"gold");
+    const indices=goldPathIndices(children.map(el=>win.getComputedStyle(el)),win.getComputedStyle(root));
+    if(indices.length){
+     root.setAttribute(PAINT_MARKER,"gold");
+     for(const i of indices)children[i].setAttribute(PATH_MARKER,"gold");
+    }
    }
   }
   function schedule(){if(!frame)frame=win.requestAnimationFrame(refresh);}
@@ -483,6 +502,32 @@ const IperPaperHighlight=(()=>{
    return aStart.compareBoundaryPoints(0,bEnd)<0&&aEnd.compareBoundaryPoints(0,bStart)>0;
   }catch{return false;}
  }
+ // A reservation protects only the in-flight save, not a saved annotation.
+ // Release as soon as the native mark appears or a native deletion is
+ // observed. A short timeout also releases a failed save.
+ function watchPendingSave(win,page,covered,release){
+  let done=false,observer=null,timer=null,poll=null;
+  function finish(){
+   if(done)return;done=true;
+   observer?.disconnect();if(timer!==null)win.clearTimeout(timer);if(poll!==null)win.clearInterval(poll);
+   release();
+  }
+  function check(removed=false){
+   if(done)return;
+   try{if(covered()||removed||!page.isConnected)finish();}catch{finish();}
+  }
+  function nativeRemoved(record){
+   if(record.type!=="childList")return false;
+   return [...record.removedNodes].some(n=>n.nodeType===1&&(
+    n.matches?.(NATIVE_LAYER)||n.querySelector?.(NATIVE_LAYER)||
+    n.localName==="path"&&record.target.closest?.(NATIVE_LAYER)));
+  }
+  observer=new win.MutationObserver(records=>check(records.some(nativeRemoved)));
+  observer.observe(page,{subtree:true,childList:true,attributes:true,attributeFilter:["d","fill","style","class","display","visibility"]});
+  timer=win.setTimeout(finish,2000);
+  poll=win.setInterval(()=>check(),80);
+  return {check,finish};
+ }
  function reportRemoval(code){
   console.debug("IperPaperBrowser highlight:",code);
   document.documentElement.setAttribute("data-iperpaper-highlight-status",code);
@@ -491,9 +536,12 @@ const IperPaperHighlight=(()=>{
   const win=doc.defaultView;let pending=0,snapshot=null;
   const recentlySaved=new WeakMap();
   function recentOverlap(layer,range){
-   const now=win.performance.now(),recent=(recentlySaved.get(layer)||[]).filter(r=>r.route===win.location.href&&now-r.time<15000);
-   recentlySaved.set(layer,recent);
-   return recent.some(r=>rangesOverlap(r.range,range));
+   const recent=recentlySaved.get(layer)||[];
+   for(const r of [...recent]){
+    if(r.route!==win.location.href)r.guard.finish();
+    else r.guard.check();
+   }
+   return (recentlySaved.get(layer)||[]).some(r=>rangesOverlap(r.range,range));
   }
   function cancel(){pending++;snapshot=null;}
   win.addEventListener("pointerdown",e=>{
@@ -541,14 +589,19 @@ const IperPaperHighlight=(()=>{
      const composer=findNoteComposer(doc,range);
      if(!composer||!composer.root.contains(note.action)||!noteEmpty(composer.input)||modeOf(composer.note,composer.ask)!=="note")return;
      const recent=recentlySaved.get(layer)||[];
-     const reservation={range:range.cloneRange(),route,time:win.performance.now()};
-     recent.push(reservation);recentlySaved.set(layer,recent.slice(-50));
-     win.setTimeout(()=>{const items=recentlySaved.get(layer);if(items)recentlySaved.set(layer,items.filter(r=>r!==reservation));},15000);
+     const reservation={range:range.cloneRange(),route,guard:null};
+     const page=layer.closest(PAGE);
+     if(page){
+      reservation.guard=watchPendingSave(win,page,()=>rangeOverlapsHighlight(doc,layer,reservation.range),()=>{
+       recentlySaved.set(layer,(recentlySaved.get(layer)||[]).filter(r=>r!==reservation));
+      });
+      recent.push(reservation);recentlySaved.set(layer,recent);
+     }
      pending++;note.action.click();
     }catch(error){console.debug("IperPaperBrowser: native note save unavailable",error);}
    },0);
   },{capture:true});
  }
- return {sentence,visualLines,lineRun,coreOverlap,fillOverlaps,uniformPaint,useGoldPaint,installUniformHighlights,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
+ return {sentence,visualLines,lineRun,coreOverlap,fillOverlaps,uniformPaint,useGoldPaint,goldPathIndices,watchPendingSave,installUniformHighlights,rangeAt,selectedAt,isSaveNote,noteEmpty,modeOf,findNoteComposer,saveControl,nativeHighlightAt,rangeOverlapsHighlight,rectOverlap,rangesOverlap,coloredValue,install};
 })();
 if(typeof module!=="undefined")module.exports=IperPaperHighlight;

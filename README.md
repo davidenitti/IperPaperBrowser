@@ -2,7 +2,7 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.11 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
+**Version 0.2.12 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
 
@@ -36,7 +36,7 @@ Click a citation to open the native tooltip's destination in a new tab when iden
 
 ### Native highlighting
 
-Right-click a sentence or selection to create an alphaXiv highlight through its native Note → Save note interface. Numbered single-row equations may also work. Highlights are managed by alphaXiv; duplicate coverage is checked against actual native SVG paths. Uniform gold highlight layers use opaque light yellow and layer-level multiply blending to avoid darker overlaps while preserving text visibility.
+Right-click a sentence or selection to create an alphaXiv highlight through its native Note → Save note interface. Numbered single-row equations may also work. Highlights are managed by alphaXiv; duplicate coverage is checked against actual native SVG paths. Native gold highlight paths use opaque light yellow and layer-level multiply blending to avoid darker overlaps while preserving text visibility.
 
 ## Installation
 
@@ -68,7 +68,7 @@ Hover linked equations, figures, tables or mathematical statements; Escape dismi
 
 Right-click selectable text to select the sentence (standalone section headings are isolated) and attempt to save an empty native note using alphaXiv's current highlight color. Right-click a selection to highlight just that text. If the save control is unavailable, use the native toolbar manually. Shift+right-click keeps the browser context menu.
 
-**Removal:** use alphaXiv's own annotation controls. Experimental automatic deletion and icon calibration were removed because the native annotation identity could not be reliably verified. The extension checks the central text band against the actual filled native SVG path, rather than its bounding rectangle, to avoid blocking adjacent sentences. A conservative rectangle fallback is used for other rendered mark types. The verified native gold highlight paint is normalized to opaque light yellow with multiply blending on the SVG layer. Mixed-color layers and other paint configurations are left unchanged. A short in-memory reservation also blocks rapid repeat saves while the native mark appears. Detection depends on the rendered DOM and is not guaranteed for every reader layout.
+**Removal:** use alphaXiv's own annotation controls. Experimental automatic deletion and icon calibration were removed because the native annotation identity could not be reliably verified. The extension checks the central text band against the actual filled native SVG path, rather than its bounding rectangle, to avoid blocking adjacent sentences. A conservative rectangle fallback is used for other rendered mark types. The verified native gold highlight paint is normalized to opaque light yellow with multiply blending on the SVG layer. Other supported colors retain their own fills; overlaps between different colors may still be visible. A short in-memory reservation blocks rapid repeat saves only until the native mark appears, a native deletion is observed, or two seconds elapse. Detection depends on the rendered DOM and is not guaranteed for every reader layout.
 
 ## Limitations
 
