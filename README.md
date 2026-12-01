@@ -40,13 +40,11 @@ Right-click a sentence or selection to create an alphaXiv highlight through its 
 
 ## Installation
 
-### Firefox distribution
+### Firefox
 
-Download the unsigned package from the [Build Firefox Extension workflow](https://github.com/davidenitti/IperPaperBrowser/actions/workflows/build-firefox.yml). Extract the artifact and submit the inner ZIP to the [Mozilla Developer Hub](https://addons.mozilla.org/developers/) for signing. A signed XPI is required for permanent installation. No public store listing or signed release is verified here.
+Open the [IperPaperBrowser listing on Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/iperpaper-browser/) and click **Add to Firefox**.
 
-Self-distributed automatic updates require a publicly reachable HTTPS update manifest and signed XPIs. No custom update URL is configured; Mozilla-hosted releases can use the store's update mechanism.
-
-### Temporary installation
+### Temporary installation (Chrome and Firefox)
 
 Clone the repository or download and extract its source ZIP:
 
