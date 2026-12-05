@@ -2,7 +2,7 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.16 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
+**Version 0.2.17 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
 
@@ -40,7 +40,7 @@ Right-click a sentence or selection to create an alphaXiv highlight through its 
 
 ### Compact reader layout
 
-On desktop PDF pages, reduce the collapsed navigation rail from approximately 76px to 46px without resizing icons, remove the reader frame's outer margins and rounded border, and enlarge the native scrollbars. The desktop toolbar is reduced from 44px to 30px with 16px icons and a tighter Abstract/Paper switch. The decorative 16px gradient below the toolbar is hidden. PDF content margins and native toolbar actions are unchanged. Disable **Compact reader layout** in the extension popup to restore the original appearance.
+On desktop paper and abstract pages, reduce the collapsed navigation rail from approximately 76px to 46px without resizing icons, remove the reader frame's outer margins and rounded border, and enlarge the native scrollbars. The desktop toolbar is reduced from 44px to 30px with 16px icons and a tighter Abstract/Paper switch. The decorative 16px gradient below the toolbar is hidden. The native Abstract/Paper switch uses the same compact dimensions and workspace alignment in both views. Abstract text margins, PDF content margins and native toolbar actions are unchanged. Disable **Compact reader layout** in the extension popup to restore the original appearance.
 
 ## Installation
 
@@ -98,7 +98,7 @@ Plain JavaScript Manifest V3; no runtime build step or npm dependencies. KaTeX 0
 - `src/paper.js`, `src/katex-preview.js`, `src/pdf-preview.js`: safe preview reconstruction and PDF fallback.
 - `src/content.js`, `src/external-citation.js`: reader integration and citations.
 - `src/native-highlight.js`, `src/highlight-entry.js`: sentence selection and native note saving.
-- `src/compact-layout.js`, `src/compact-layout.css`: optional desktop PDF reader layout.
+- `src/compact-layout.js`, `src/compact-layout.css`: optional compact desktop paper layout.
 - `tests/`: Node unit tests and synthetic browser fixtures.
 
 Run all unit tests with Node.js 18+:

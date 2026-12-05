@@ -1,4 +1,4 @@
-/* Scope all changes to the alphaXiv PDF reader and its observed layout.
+/* Scope all changes to alphaXiv paper views and their observed layout.
    Preserve native PDF geometry, expanded rail and mobile layout. */
 @media (min-width: 640px) {
   html[data-iperpaper-compact-reader] nav[class~="w-[var(--nav-rail-width)]"] {
@@ -66,6 +66,41 @@
   /* Verified decorative 16px gradient beneath the toolbar, not PDF art. */
   html[data-iperpaper-compact-reader] .Viewer:has(.pdfViewer) .pointer-events-none.absolute.inset-x-0.top-full.z-10.h-4.bg-linear-to-b.from-bg.to-transparent {
     display: none !important;
+  }
+
+  /* Same native Abstract/Paper switch in both views. Keep native links
+     and selection indicator; apply relative alignment, not a fixed overlay. */
+  html[data-iperpaper-compact-reader] [data-iperpaper-paper-header] {
+    min-height: 30px !important;
+    height: 30px !important;
+    padding-block: 0 !important;
+    align-items: center !important;
+  }
+  html[data-iperpaper-compact-reader] [data-iperpaper-paper-switch] {
+    box-sizing: border-box !important;
+    width: 132px !important;
+    min-width: 132px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 2px !important;
+    gap: 0 !important;
+    position: relative !important;
+    left: var(--iperpaper-switch-x, 0px) !important;
+    top: var(--iperpaper-switch-y, 0px) !important;
+  }
+  html[data-iperpaper-compact-reader] [data-iperpaper-paper-switch] > :is(a,button,[role="button"]) {
+    box-sizing: border-box !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    width: 64px !important;
+    min-height: 22px !important;
+    height: 22px !important;
+    max-height: 22px !important;
+    padding: 0 8px !important;
+    font-size: 12px !important;
+    line-height: 22px !important;
+    text-align: center !important;
+    white-space: nowrap !important;
   }
 
 }

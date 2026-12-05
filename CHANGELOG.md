@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.17 beta
+
+- Extend compact mode to abstract and overview paper routes. Use the same 132 × 26px native Abstract/Paper switch in both views and align it to the shared workspace center and top. Compact the abstract top header when its three-part layout is recognized; leave the abstract content and other pages unchanged.
+
 ## 0.2.16 beta
 
 - Compact the observed desktop PDF toolbar from 44px to 30px, with smaller icons, controls and Abstract/Paper switch. Hide the verified decorative gradient immediately below the toolbar using its exact class selector. Preserve PDF artwork and native controls; the existing compact-reader toggle restores the original layout.
