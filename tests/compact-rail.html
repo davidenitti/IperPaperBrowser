@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-iperpaper-compact-reader>
+<meta charset="utf-8">
+<title>Compact navigation rail regression fixture</title>
+<link rel="stylesheet" href="../src/compact-layout.css">
+<style>
+ :root { --nav-rail-width: 76px; }
+ nav { box-sizing: border-box; }
+ .w-\[var\(--nav-rail-width\)\] { width: var(--nav-rail-width); }
+ nav.expanded { width: 240px; }
+ .px-4 { box-sizing: border-box; padding-inline: 16px; }
+</style>
+<main>
+ <nav class="w-[var(--nav-rail-width)]">
+  <div class="px-4"><button type="button" aria-expanded="false">Toggle</button></div>
+ </nav>
+</main>
+<pre id="result">Running…</pre>
+<script>
+ const nav=document.querySelector("nav"), parent=nav.parentElement;
+ const item=nav.querySelector(".px-4"), button=nav.querySelector("button");
+ const result=document.getElementById("result");
+ button.addEventListener("click",()=>{
+  button.setAttribute("aria-expanded",String(nav.classList.toggle("expanded")));
+ });
+ function check(label,width,padding){
+  const actual=[nav.getBoundingClientRect().width,parseFloat(getComputedStyle(item).paddingLeft)];
+  if(actual[0]!==width||actual[1]!==padding)throw new Error(label+": "+actual+" != "+[width,padding]);
+ }
+ try{
+  if(innerWidth<640){
+   check("mobile",76,16);
+   button.click();check("mobile expanded",240,16);
+  }else{
+   check("collapsed",46,0);
+   button.click();check("native class expansion",240,16);
+   button.click();check("native class collapse",46,0);
+   nav.style.width="240px";check("native inline expansion",240,16);
+   nav.style.width="";check("native inline collapse",46,0);
+   parent.style.setProperty("--nav-rail-width","240px");check("native token expansion",240,16);
+   parent.style.removeProperty("--nav-rail-width");check("native token collapse",46,0);
+   document.documentElement.removeAttribute("data-iperpaper-compact-reader");check("opt out",76,16);
+   button.click();check("opt out expanded",240,16);
+  }
+  result.textContent="PASS";
+ }catch(error){result.textContent="FAIL: "+error.message;throw error;}
+</script>
+</html>

@@ -1,13 +1,18 @@
 /* Scope all changes to alphaXiv paper views and their observed layout.
    Preserve native PDF geometry, expanded rail and mobile layout. */
 @media (min-width: 640px) {
-  html[data-iperpaper-compact-reader] nav[class~="w-[var(--nav-rail-width)]"] {
-    /* 76px collapsed rail becomes 46px. Expanded rails (>90px)
-       recover their native width instead of remaining collapsed. */
-    width: clamp(46px, calc((var(--nav-rail-width, 76px) - 90px) * 100), var(--nav-rail-width, 76px)) !important;
+  /* Snapshot the inherited native token on the rail's parent. Override
+     the token, not width: native expanded classes and inline widths win. */
+  html[data-iperpaper-compact-reader] :has(> nav[class~="w-[var(--nav-rail-width)]"]) {
+    --iperpaper-native-rail-width: var(--nav-rail-width, 76px);
+  }
+  :where(html[data-iperpaper-compact-reader] nav[class~="w-[var(--nav-rail-width)]"]) {
+    --nav-rail-width: clamp(46px, calc((var(--iperpaper-native-rail-width) - 90px) * 100), var(--iperpaper-native-rail-width));
   }
   html[data-iperpaper-compact-reader] nav[class~="w-[var(--nav-rail-width)]"] .px-4 {
-    padding-inline: clamp(0px, calc((var(--nav-rail-width, 76px) - 90px) * 100), 16px) !important;
+    /* Restore the native padding as the available width grows, even when
+       the expanded width is set independently of --nav-rail-width. */
+    padding-inline: clamp(0px, calc((100% - 46px) / 2), 16px) !important;
   }
   html[data-iperpaper-compact-reader] .Viewer:has(.pdfViewer) {
     margin: 0 !important;
