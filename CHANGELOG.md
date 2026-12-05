@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.16 beta
+
+- Compact the observed desktop PDF toolbar from 44px to 30px, with smaller icons, controls and Abstract/Paper switch. Hide the verified decorative gradient immediately below the toolbar using its exact class selector. Preserve PDF artwork and native controls; the existing compact-reader toggle restores the original layout.
+
 ## 0.2.15 beta
 
 - Add an optional compact desktop PDF reader layout (enabled by default): narrow the collapsed navigation rail without changing icon sizes, remove outer viewer margins and borders, and enlarge the PDF scrollbars. Keep PDF content geometry and the native toolbar unchanged. Restore native layout via the popup toggle.

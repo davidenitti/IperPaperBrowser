@@ -2,7 +2,7 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.15 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
+**Version 0.2.16 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
 
@@ -40,7 +40,7 @@ Right-click a sentence or selection to create an alphaXiv highlight through its 
 
 ### Compact reader layout
 
-On desktop PDF pages, reduce the collapsed navigation rail from approximately 76px to 46px without resizing icons, remove the reader frame's outer margins and rounded border, and enlarge the native scrollbars. PDF content margins and toolbar are unchanged. Disable **Compact reader layout** in the extension popup to restore the original appearance.
+On desktop PDF pages, reduce the collapsed navigation rail from approximately 76px to 46px without resizing icons, remove the reader frame's outer margins and rounded border, and enlarge the native scrollbars. The desktop toolbar is reduced from 44px to 30px with 16px icons and a tighter Abstract/Paper switch. The decorative 16px gradient below the toolbar is hidden. PDF content margins and native toolbar actions are unchanged. Disable **Compact reader layout** in the extension popup to restore the original appearance.
 
 ## Installation
 

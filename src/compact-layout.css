@@ -1,5 +1,5 @@
 /* Scope all changes to the alphaXiv PDF reader and its observed layout.
-   Preserve native PDF geometry, toolbar, expanded rail and mobile layout. */
+   Preserve native PDF geometry, expanded rail and mobile layout. */
 @media (min-width: 640px) {
   html[data-iperpaper-compact-reader] nav[class~="w-[var(--nav-rail-width)]"] {
     /* 76px collapsed rail becomes 46px. Expanded rails (>90px)
@@ -31,4 +31,41 @@
   html[data-iperpaper-compact-reader] .Viewer .scrollbar-subtle:has(> .pdfViewer)::-webkit-scrollbar-track {
     background: transparent !important;
   }
+  /* Observed desktop reader toolbar: h-11 (44px). */
+  html[data-iperpaper-compact-reader] .Viewer:has(.pdfViewer) > [class~="h-11"][class~="sm:grid"] {
+    height: 30px !important;
+    min-height: 30px !important;
+    flex-shrink: 0 !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding-inline: 4px !important;
+  }
+  html[data-iperpaper-compact-reader] .Viewer:has(.pdfViewer) > [class~="h-11"][class~="sm:grid"] :is(button, a, [role="button"]) {
+    min-height: 24px !important;
+    height: 26px !important;
+    max-height: 26px !important;
+    padding: 2px 4px !important;
+    font-size: 12px !important;
+    line-height: 20px !important;
+  }
+  html[data-iperpaper-compact-reader] .Viewer:has(.pdfViewer) > [class~="h-11"][class~="sm:grid"] svg.lucide {
+    width: 16px !important;
+    height: 16px !important;
+    flex-shrink: 0 !important;
+  }
+  html[data-iperpaper-compact-reader] .Viewer:has(.pdfViewer) > [class~="h-11"][class~="sm:grid"] > .rounded-full.p-1 {
+    padding: 2px !important;
+    gap: 0 !important;
+  }
+  html[data-iperpaper-compact-reader] .Viewer:has(.pdfViewer) > [class~="h-11"][class~="sm:grid"] > .rounded-full.p-1 > a {
+    min-height: 22px !important;
+    height: 22px !important;
+    padding: 0 8px !important;
+    line-height: 22px !important;
+  }
+  /* Verified decorative 16px gradient beneath the toolbar, not PDF art. */
+  html[data-iperpaper-compact-reader] .Viewer:has(.pdfViewer) .pointer-events-none.absolute.inset-x-0.top-full.z-10.h-4.bg-linear-to-b.from-bg.to-transparent {
+    display: none !important;
+  }
+
 }
