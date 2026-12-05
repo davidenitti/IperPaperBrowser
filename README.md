@@ -44,7 +44,7 @@ Right-click a sentence or selection to create an alphaXiv highlight through its 
 
 Open the [IperPaperBrowser listing on Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/iperpaper-browser/) and click **Add to Firefox**.
 
-### Temporary installation (Chrome and Firefox)
+### Chrome (unpacked installation)
 
 Clone the repository or download and extract its source ZIP:
 
@@ -53,10 +53,17 @@ git clone https://github.com/davidenitti/IperPaperBrowser.git
 cd IperPaperBrowser
 ```
 
-- Firefox: open `about:debugging#/runtime/this-firefox`, choose Load Temporary Add-on, and select manifest.json. The extension is removed when Firefox restarts.
-- Chrome: open `chrome://extensions`, enable Developer mode, and choose Load unpacked.
+Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select the directory containing `manifest.json`.
 
-Reload the extension and refresh alphaXiv after updating the source. The codebase is shared. For a browser-specific unpacked installation, download the corresponding GitHub Actions artifact, extract the outer artifact ZIP and then extract the inner extension ZIP. Select the directory containing manifest.json. The Chrome package removes Firefox-only manifest fields; the Firefox package removes Chrome-only fields.
+No build is required for local installation. The unpacked extension normally remains installed across Chrome restarts. Keep the source directory in place; after updating the files, click **Reload** on the extension card and refresh alphaXiv.
+
+### Firefox (temporary development installation)
+
+Using the same source directory, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select `manifest.json`. This development installation is removed when Firefox restarts. For persistent installation, use the Mozilla Add-ons listing above.
+
+### Browser-specific packages
+
+Alternatively, download the corresponding [GitHub Actions build artifact](https://github.com/davidenitti/IperPaperBrowser/actions). Extract both the outer artifact ZIP and the inner extension ZIP for local development installation. The Chrome package removes Firefox-only manifest fields; the Firefox package removes Chrome-only fields. For store submission, upload the inner ZIP without extracting it.
 
 ## Usage
 
