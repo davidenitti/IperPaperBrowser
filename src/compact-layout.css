@@ -1,0 +1,34 @@
+/* Scope all changes to the alphaXiv PDF reader and its observed layout.
+   Preserve native PDF geometry, toolbar, expanded rail and mobile layout. */
+@media (min-width: 640px) {
+  html[data-iperpaper-compact-reader] nav[class~="w-[var(--nav-rail-width)]"] {
+    /* 76px collapsed rail becomes 46px. Expanded rails (>90px)
+       recover their native width instead of remaining collapsed. */
+    width: clamp(46px, calc((var(--nav-rail-width, 76px) - 90px) * 100), var(--nav-rail-width, 76px)) !important;
+  }
+  html[data-iperpaper-compact-reader] nav[class~="w-[var(--nav-rail-width)]"] .px-4 {
+    padding-inline: clamp(0px, calc((var(--nav-rail-width, 76px) - 90px) * 100), 16px) !important;
+  }
+  html[data-iperpaper-compact-reader] .Viewer:has(.pdfViewer) {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  html[data-iperpaper-compact-reader] .Viewer .scrollbar-subtle:has(> .pdfViewer) {
+    scrollbar-width: auto !important;
+    scrollbar-color: auto !important;
+  }
+  html[data-iperpaper-compact-reader] .Viewer .scrollbar-subtle:has(> .pdfViewer)::-webkit-scrollbar {
+    width: 12px !important;
+    height: 12px !important;
+  }
+  html[data-iperpaper-compact-reader] .Viewer .scrollbar-subtle:has(> .pdfViewer)::-webkit-scrollbar-thumb {
+    background: rgba(128, 128, 128, .65) !important;
+    border: 2px solid transparent !important;
+    background-clip: padding-box !important;
+    border-radius: 8px !important;
+  }
+  html[data-iperpaper-compact-reader] .Viewer .scrollbar-subtle:has(> .pdfViewer)::-webkit-scrollbar-track {
+    background: transparent !important;
+  }
+}

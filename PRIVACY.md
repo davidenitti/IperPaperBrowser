@@ -10,7 +10,7 @@ The extension reads PDF text and link geometry locally. Right-click highlighting
 
 ## Storage and controls
 
-The reference-feature and native-highlight settings are stored locally. Paper HTML, figure data and title lookup results are temporarily cached in memory. An in-memory reference to an in-flight highlight range prevents rapid repeat saves for up to two seconds, and is released when the native mark appears or deletion is observed; it is not persisted or sent to arXiv. Disable the reference-feature setting in the popup to stop new extension-initiated arXiv requests; requests already in progress may finish. Disable highlighting independently in the popup. Uninstalling removes the extension and local settings, not notes already saved by alphaXiv.
+The reference-feature, native-highlight and compact-reader layout settings are stored locally. The compact layout only changes local page styling and does not transmit data. Paper HTML, figure data and title lookup results are temporarily cached in memory. An in-memory reference to an in-flight highlight range prevents rapid repeat saves for up to two seconds, and is released when the native mark appears or deletion is observed; it is not persisted or sent to arXiv. Disable the reference-feature setting in the popup to stop new extension-initiated arXiv requests; requests already in progress may finish. Disable highlighting independently in the popup. Uninstalling removes the extension and local settings, not notes already saved by alphaXiv.
 
 ## Permissions
 

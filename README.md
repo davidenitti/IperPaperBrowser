@@ -2,7 +2,7 @@
 
 An independent browser extension for [alphaXiv](https://www.alphaxiv.org/)'s PDF reader, inspired by [IperPaper](https://github.com/davidenitti/IperPaper).
 
-**Version 0.2.14 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
+**Version 0.2.15 beta** · Firefox 142+ and Chrome 121+ (desktop). Mobile readers are not tested.
 
 ## Features
 
@@ -37,6 +37,10 @@ Click a citation to open the native tooltip's destination in a new tab when iden
 ### Native highlighting
 
 Right-click a sentence or selection to create an alphaXiv highlight through its native Note → Save note interface. Numbered single-row equations may also work. Highlights are managed by alphaXiv; duplicate coverage is checked against actual native SVG paths. Supported native highlight colors use lighter opaque pastels and layer-level multiply blending to avoid darker overlaps while preserving text visibility.
+
+### Compact reader layout
+
+On desktop PDF pages, reduce the collapsed navigation rail from approximately 76px to 46px without resizing icons, remove the reader frame's outer margins and rounded border, and enlarge the native scrollbars. PDF content margins and toolbar are unchanged. Disable **Compact reader layout** in the extension popup to restore the original appearance.
 
 ## Installation
 
@@ -83,7 +87,7 @@ This is a beta, not a fully validated browser-store release. The reader integrat
 
 ## Privacy and permissions
 
-See [PRIVACY.md](PRIVACY.md) for the full disclosure. No analytics, project-operated backend, custom highlight storage or direct access to alphaXiv account credentials. The extension stores only its reference-feature and highlight settings; paper HTML, images and lookup results are cached in memory. HTML is prefetched when a paper is opened if reference features are enabled; figure and title requests are made as needed. Public paper IDs and citation titles may be transmitted to arXiv. The site itself saves native annotations.
+See [PRIVACY.md](PRIVACY.md) for the full disclosure. No analytics, project-operated backend, custom highlight storage or direct access to alphaXiv account credentials. The extension stores only its reference-feature, highlight and compact-layout settings; paper HTML, images and lookup results are cached in memory. HTML is prefetched when a paper is opened if reference features are enabled; figure and title requests are made as needed. Public paper IDs and citation titles may be transmitted to arXiv. The site itself saves native annotations.
 
 ## Development
 
@@ -94,6 +98,7 @@ Plain JavaScript Manifest V3; no runtime build step or npm dependencies. KaTeX 0
 - `src/paper.js`, `src/katex-preview.js`, `src/pdf-preview.js`: safe preview reconstruction and PDF fallback.
 - `src/content.js`, `src/external-citation.js`: reader integration and citations.
 - `src/native-highlight.js`, `src/highlight-entry.js`: sentence selection and native note saving.
+- `src/compact-layout.js`, `src/compact-layout.css`: optional desktop PDF reader layout.
 - `tests/`: Node unit tests and synthetic browser fixtures.
 
 Run all unit tests with Node.js 18+:

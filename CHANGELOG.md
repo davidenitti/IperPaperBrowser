@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.15 beta
+
+- Add an optional compact desktop PDF reader layout (enabled by default): narrow the collapsed navigation rail without changing icon sizes, remove outer viewer margins and borders, and enlarge the PDF scrollbars. Keep PDF content geometry and the native toolbar unchanged. Restore native layout via the popup toggle.
+
 ## 0.2.14 beta
 
 - Resolve unnumbered author–year native citation cards, including links that cover the author names while the year is in adjacent PDF text. Verify the bibliography author prefix and publication year before using the native Scholar URL or reconstructing its query. Keep ambiguous references unresolved.
