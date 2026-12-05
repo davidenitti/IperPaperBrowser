@@ -44,7 +44,9 @@ Right-click a sentence or selection to create an alphaXiv highlight through its 
 
 Open the [IperPaperBrowser listing on Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/iperpaper-browser/) and click **Add to Firefox**.
 
-### Chrome (unpacked installation)
+### Install from source
+
+#### Chrome
 
 Clone the repository or download and extract its source ZIP:
 
@@ -57,7 +59,7 @@ Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, 
 
 No build is required for local installation. The unpacked extension normally remains installed across Chrome restarts. Keep the source directory in place; after updating the files, click **Reload** on the extension card and refresh alphaXiv.
 
-### Firefox (temporary development installation)
+#### Firefox (temporary development installation)
 
 Using the same source directory, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select `manifest.json`. This development installation is removed when Firefox restarts. For persistent installation, use the Mozilla Add-ons listing above.
 
