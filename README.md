@@ -56,7 +56,7 @@ cd IperPaperBrowser
 - Firefox: open `about:debugging#/runtime/this-firefox`, choose Load Temporary Add-on, and select manifest.json. The extension is removed when Firefox restarts.
 - Chrome: open `chrome://extensions`, enable Developer mode, and choose Load unpacked.
 
-Reload the extension and refresh alphaXiv after updating the source. The codebase is shared; the Firefox build removes Chrome-only manifest fields.
+Reload the extension and refresh alphaXiv after updating the source. The codebase is shared. For a browser-specific unpacked installation, download the corresponding GitHub Actions artifact, extract the outer artifact ZIP and then extract the inner extension ZIP. Select the directory containing manifest.json. The Chrome package removes Firefox-only manifest fields; the Firefox package removes Chrome-only fields.
 
 ## Usage
 
@@ -95,7 +95,7 @@ node --test tests/*.test.cjs
 
 Open the HTML fixtures in tests/ for manual browser checks. Test live alphaXiv on both browsers before release.
 
-GitHub Actions runs unit tests, stages runtime files, runs Mozilla web-ext lint and builds the Firefox ZIP. The unsigned artifact is retained for 30 days. The source manifest is unchanged by staging. Submit manually to Mozilla; increase the version for each new submission.
+GitHub Actions builds Firefox and Chrome packages independently on each push to main or on manual dispatch. Both workflows run the unit tests and stage runtime files without changing the source manifest. The Firefox workflow runs Mozilla web-ext lint/build; the Chrome workflow checks its Manifest V3 package and ZIP integrity. Download `IperPaperBrowser-Firefox` or `IperPaperBrowser-Chrome` from the [Actions page](https://github.com/davidenitti/IperPaperBrowser/actions). Extract the outer artifact ZIP and submit the inner extension ZIP to Mozilla Add-ons or the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole), respectively. Artifacts are retained for 30 days. Store submission is manual; increase the version for each new submission.
 
 ## Acknowledgements
 

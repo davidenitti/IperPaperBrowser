@@ -6,6 +6,8 @@ The checked-in JavaScript is the extension source, with no transpilation or bund
 
 The Firefox packaging workflow copies runtime files into a temporary directory, removes the Chrome-only service_worker and minimum_chrome_version keys from the copied manifest, then uses Mozilla web-ext to lint and build. No secrets or remote execution are needed. See .github/workflows/build-firefox.yml.
 
+The Chrome packaging workflow stages the same runtime files, removes browser_specific_settings and background.scripts from the copied manifest, preserves the Manifest V3 service worker (which imports core.js), validates declared runtime resources, and creates a ZIP with manifest.json at its root. See .github/workflows/build-chrome.yml. No credentials or store publishing steps are required to build either package.
+
 ## Network and HTML handling
 
 Reference features are enabled by default, subject to Firefox's required installation consent. The extension prefetches arXiv HTML on PDF open when the reader has a valid arXiv ID and fetches same-paper images when needed, or queries export.arxiv.org for a clicked citation's title. The background script validates sender, paper ID, and permitted destinations. It checks the reference setting before making requests. Users can disable the feature in the popup. Native citation destinations can also be opened from alphaXiv-exclusive readers without initiating arXiv lookups. Clicking a citation with a matched native Google Scholar search action opens the search in a new tab using the displayed bibliography text; no Google host permission or background Google request is needed.

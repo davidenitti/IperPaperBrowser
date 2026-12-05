@@ -1,0 +1,79 @@
+name: Build Chrome Extension
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Run unit tests
+        run: node --test tests/*.test.cjs
+
+      - name: Prepare Chrome package
+        run: |
+          mkdir -p "$RUNNER_TEMP/chrome-extension"
+          cp -R manifest.json popup.html popup.css popup.js src vendor icons LICENSE PRIVACY.md "$RUNNER_TEMP/chrome-extension/"
+          node -e 'const fs=require("node:fs");const p=process.argv[1];const m=JSON.parse(fs.readFileSync(p));delete m.browser_specific_settings;delete m.background.scripts;fs.writeFileSync(p,JSON.stringify(m,null,2)+"\n")' "$RUNNER_TEMP/chrome-extension/manifest.json"
+
+      - name: Validate and build Chrome ZIP
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+
+          root = Path(os.environ["RUNNER_TEMP"]) / "chrome-extension"
+          m = json.loads((root / "manifest.json").read_text())
+          assert m["manifest_version"] == 3
+          assert "browser_specific_settings" not in m
+          assert "scripts" not in m["background"]
+          assert m["background"]["service_worker"]
+          required = [m["background"]["service_worker"], m["action"]["default_popup"]]
+          required += list(m["icons"].values()) + list(m["action"]["default_icon"].values())
+          for script in m["content_scripts"]:
+              required += script.get("js", []) + script.get("css", [])
+          for name in required:
+              assert (root / name).is_file(), f"Missing runtime file: {name}"
+          for group in m.get("web_accessible_resources", []):
+              for pattern in group["resources"]:
+                  assert any(p.is_file() for p in root.glob(pattern)), f"Missing resource: {pattern}"
+          output = Path("chrome-artifacts")
+          output.mkdir(exist_ok=True)
+          archive = output / f"iperpaperbrowser-{m['version']}-chrome.zip"
+          with ZipFile(archive, "w", ZIP_DEFLATED) as z:
+              for path in sorted(root.rglob("*")):
+                  if path.is_file():
+                      z.write(path, path.relative_to(root).as_posix())
+          with ZipFile(archive) as z:
+              assert z.testzip() is None
+              assert "manifest.json" in z.namelist()
+              assert json.loads(z.read("manifest.json")) == m
+          print(f"Validated Chrome package: {archive}")
+          PY
+
+      - name: Upload extension package
+        uses: actions/upload-artifact@v4
+        with:
+          name: IperPaperBrowser-Chrome
+          path: chrome-artifacts/*.zip
+          if-no-files-found: error
+          retention-days: 30
